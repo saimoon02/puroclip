@@ -57,17 +57,14 @@
   async function loadHealth() {
     try {
       const res = await fetch("/api/health");
-      if (!res.ok) throw new Error("offline");
+      if (!res.ok) return;
       const data = await res.json();
-      $("extractors-count").textContent = Number(data.extractors_count || 1700).toLocaleString("es-ES");
-      $("downloads-dir-path").textContent = data.downloads_dir || "downloads/";
-      const ffmpegStatus = data.ffmpeg_available ? "FFmpeg listo" : "FFmpeg no detectado";
-      $("engine-status-text").textContent = `Motor local activo · yt-dlp ${data.yt_dlp_version} · ${ffmpegStatus}`;
-      $("footer-versions").textContent = `yt-dlp ${data.yt_dlp_version} · ${Number(data.extractors_count).toLocaleString("es-ES")} extractores · ${ffmpegStatus}`;
+      const extEl = $("extractors-count");
+      if (extEl) {
+        extEl.textContent = Number(data.extractors_count || 1700).toLocaleString("es-ES");
+      }
     } catch {
-      const dot = document.querySelector(".status-dot");
-      if (dot) dot.classList.add("offline");
-      $("engine-status-text").textContent = "No se pudo conectar con el servidor local.";
+      // Keep default extractor label if background health check fails
     }
   }
 
@@ -429,13 +426,7 @@
       playBtn.textContent = "Reproducir";
       playBtn.addEventListener("click", () => openPreviewModal(task.filename, `${task.download_url}?inline=1`));
 
-      const revealBtn = document.createElement("button");
-      revealBtn.type = "button";
-      revealBtn.className = "btn-small-outline";
-      revealBtn.textContent = "Ver en carpeta";
-      revealBtn.addEventListener("click", () => revealFile(task.filename));
-
-      actions.append(saveLink, playBtn, revealBtn);
+      actions.append(saveLink, playBtn);
     }
   }
 
@@ -630,19 +621,13 @@
       dlLink.className = "btn-small-green";
       dlLink.textContent = "Descargar";
 
-      const folderBtn = document.createElement("button");
-      folderBtn.type = "button";
-      folderBtn.className = "btn-small-outline";
-      folderBtn.textContent = "Carpeta";
-      folderBtn.addEventListener("click", () => revealFile(file.filename));
-
       const delBtn = document.createElement("button");
       delBtn.type = "button";
       delBtn.className = "btn-small-danger";
       delBtn.textContent = "Eliminar";
       delBtn.addEventListener("click", () => deleteFile(file.filename));
 
-      actions.append(dlLink, folderBtn, delBtn);
+      actions.append(dlLink, delBtn);
       row.append(info, actions);
       list.appendChild(row);
     });
@@ -650,22 +635,6 @@
 
   $("downloads-search").addEventListener("input", renderDownloadsList);
   $("refresh-downloads-btn").addEventListener("click", loadDownloads);
-
-  async function openDownloadsFolder() {
-    try {
-      await fetch("/api/downloads/open-folder", { method: "POST" });
-    } catch {
-      showToast("No se pudo abrir la carpeta.", "error");
-    }
-  }
-
-  async function revealFile(filename) {
-    try {
-      await fetch(`/api/downloads/${encodeURIComponent(filename)}/reveal`, { method: "POST" });
-    } catch {
-      showToast("No se pudo mostrar el archivo.", "error");
-    }
-  }
 
   async function deleteFile(filename) {
     try {
@@ -677,10 +646,6 @@
       showToast(err.message || "Error al eliminar archivo.", "error");
     }
   }
-
-  $("open-folder-hero-btn").addEventListener("click", openDownloadsFolder);
-  $("open-downloads-folder-btn").addEventListener("click", openDownloadsFolder);
-  $("guide-open-folder-btn").addEventListener("click", openDownloadsFolder);
 
   // Inline Subtitles Extraction
   $("inline-extract-sub-btn").addEventListener("click", async () => {

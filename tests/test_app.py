@@ -208,6 +208,10 @@ class SaveLocalTests(unittest.TestCase):
             self.assertIn('property="og:image"', html)
             self.assertNotIn("{SITE_NAME}", html)
 
+            lower_html = html.lower()
+            for forbidden in ("yt-dlp", "ffmpeg", "motor local", "cuadro verde", "abrir carpeta", "href=\"/panel\""):
+                self.assertNotIn(forbidden, lower_html, f"Internal disclosure {forbidden!r} leaked on {path}")
+
             ld_match = re.search(
                 r'<script type="application/ld\+json">(.*?)</script>', html, re.DOTALL
             )

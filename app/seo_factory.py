@@ -13,6 +13,7 @@ from app.analytics_db import (
     get_factory_runs,
     get_settings,
     insert_factory_pages,
+    sync_factory_pages_payloads,
 )
 
 # 36 unique Spanish long-tail utility blueprints across 5 clusters (zero overlap with core 18 pages)
@@ -149,7 +150,7 @@ FACTORY_BLUEPRINTS: list[dict[str, Any]] = [
         "badge_text": "GIF",
         "badge_class": "bg-dark",
         "title": "Descargar GIFs de X (Twitter) Gratis y Convertir a GIF",
-        "description": "Baja los GIFs animados de X/Twitter en MP4 o transfórmalos al instante en archivo .GIF real con nuestro convertidor FFmpeg.",
+        "description": "Baja los GIFs animados de X/Twitter en MP4 o transfórmalos al instante en archivo .GIF real con nuestro convertidor integrado.",
         "h1": "Descargar GIFs de X (Twitter) en MP4 o GIF",
         "placeholder": "https://x.com/usuario/status/...",
         "focus_phrase": "descargar animaciones de X y convertirlas a archivo GIF optimizado",
@@ -303,10 +304,10 @@ FACTORY_BLUEPRINTS: list[dict[str, Any]] = [
         "short_label": "MOV a MP4",
         "badge_text": "MOV",
         "badge_class": "bg-dark",
-        "title": "Convertir MOV a MP4 Gratis Online Con FFmpeg",
-        "description": "Transforma grabaciones .MOV de iPhone, iPad o QuickTime en archivos .MP4 H.264 compatibles con Windows, Android y web.",
+        "title": "Convertir MOV a MP4 Gratis Online en Alta Calidad",
+        "description": "Transforma grabaciones .MOV de iPhone, iPad o QuickTime en archivos .MP4 universales compatibles con Windows, Android y web.",
         "h1": "Convertir Videos MOV a MP4 Universal",
-        "placeholder": "Pega un enlace o abre el convertidor local MOV a MP4",
+        "placeholder": "Pega un enlace o abre el convertidor MOV a MP4",
         "focus_phrase": "convertir archivos .MOV pesados de Apple a MP4 ligero y universal",
     },
     {
@@ -321,10 +322,10 @@ FACTORY_BLUEPRINTS: list[dict[str, Any]] = [
         "badge_text": "MKV",
         "badge_class": "bg-dark",
         "title": "Convertir MKV a MP4 Rápido y Sin Pérdida de Audio",
-        "description": "Pasa archivos Matroska (.MKV) a formato .MP4 estándar con audio AAC compatible con televisores, móviles y editores.",
+        "description": "Pasa archivos Matroska (.MKV) a formato .MP4 estándar con audio sincronizado compatible con televisores, móviles y editores.",
         "h1": "Convertir Archivos MKV a MP4 HD",
-        "placeholder": "Pega un enlace o abre el convertidor local MKV a MP4",
-        "focus_phrase": "transformar contenedores MKV en MP4 universal con FFmpeg",
+        "placeholder": "Pega un enlace o abre el convertidor MKV a MP4",
+        "focus_phrase": "transformar contenedores MKV en MP4 universal con máxima compatibilidad",
     },
     {
         "path": "/convertir-webm-a-mp4",
@@ -338,9 +339,9 @@ FACTORY_BLUEPRINTS: list[dict[str, Any]] = [
         "badge_text": "WBM",
         "badge_class": "bg-dark",
         "title": "Convertir WEBM a MP4 Gratis en Alta Calidad",
-        "description": "Convierte videos web .WEBM (VP8/VP9) a formato .MP4 H.264 compatible con Premiere, CapCut, WhatsApp y iOS.",
-        "h1": "Convertir Videos WEBM a MP4 H.264",
-        "placeholder": "Pega un enlace o abre el convertidor local WEBM a MP4",
+        "description": "Convierte videos web .WEBM a formato .MP4 universal compatible con Premiere, CapCut, WhatsApp y iOS.",
+        "h1": "Convertir Videos WEBM a MP4 HD",
+        "placeholder": "Pega un enlace o abre el convertidor WEBM a MP4",
         "focus_phrase": "convertir archivos WEBM incompatibles en MP4 listo para editar",
     },
     {
@@ -355,9 +356,9 @@ FACTORY_BLUEPRINTS: list[dict[str, Any]] = [
         "badge_text": "AVI",
         "badge_class": "bg-dark",
         "title": "Convertir AVI a MP4 Gratis — Comprimir y Modernizar",
-        "description": "Convierte archivos antiguos .AVI en .MP4 moderno H.264 reduciendo el tamaño del archivo sin perder nitidez.",
+        "description": "Convierte archivos antiguos .AVI en .MP4 moderno reduciendo el tamaño del archivo sin perder nitidez.",
         "h1": "Convertir Videos AVI a MP4 Ligero",
-        "placeholder": "Pega un enlace o abre el convertidor local AVI a MP4",
+        "placeholder": "Pega un enlace o abre el convertidor AVI a MP4",
         "focus_phrase": "modernizar y comprimir videos antiguos .AVI a formato .MP4",
     },
     {
@@ -372,10 +373,10 @@ FACTORY_BLUEPRINTS: list[dict[str, Any]] = [
         "badge_text": "WAV",
         "badge_class": "bg-dark",
         "title": "Extraer Audio de Video a WAV Sin Compresión Gratis",
-        "description": "Convierte cualquier MP4, MOV o enlace web a audio .WAV PCM sin compresión ideal para masterización y edición pro.",
+        "description": "Convierte cualquier MP4, MOV o enlace web a audio .WAV sin compresión ideal para masterización y edición pro.",
         "h1": "Convertir Video a Audio WAV Sin Pérdida",
-        "placeholder": "Pega un enlace o abre el convertidor local a WAV",
-        "focus_phrase": "extraer pistas de audio PCM en formato .WAV sin compresión",
+        "placeholder": "Pega un enlace o abre el convertidor a WAV",
+        "focus_phrase": "extraer pistas de audio en formato .WAV sin compresión",
     },
     {
         "path": "/convertir-mp4-a-m4a",
@@ -389,10 +390,10 @@ FACTORY_BLUEPRINTS: list[dict[str, Any]] = [
         "badge_text": "M4A",
         "badge_class": "bg-dark",
         "title": "Convertir MP4 a M4A (Audio AAC) Gratis",
-        "description": "Extrae el audio de cualquier video MP4 directamente en formato M4A AAC optimizado para dispositivos Apple y podcasts.",
+        "description": "Extrae el audio de cualquier video MP4 directamente en formato M4A optimizado para dispositivos Apple y podcasts.",
         "h1": "Convertir Video MP4 a Audio M4A",
-        "placeholder": "Pega un enlace o abre el convertidor local MP4 a M4A",
-        "focus_phrase": "extraer audio AAC en contenedor .M4A ligero y nítido",
+        "placeholder": "Pega un enlace o abre el convertidor MP4 a M4A",
+        "focus_phrase": "extraer audio en formato .M4A ligero y nítido",
     },
     {
         "path": "/convertir-mp4-a-webm",
@@ -405,11 +406,11 @@ FACTORY_BLUEPRINTS: list[dict[str, Any]] = [
         "short_label": "MP4 a WEBM",
         "badge_text": "WBM",
         "badge_class": "bg-dark",
-        "title": "Convertir MP4 a WEBM (VP9) Optimizado para Web",
-        "description": "Comprime videos MP4 a formato WEBM VP9 con audio Opus para incrustar en páginas web rápidas con menor peso.",
-        "h1": "Convertir MP4 a WEBM VP9 para Web",
-        "placeholder": "Pega un enlace o abre el convertidor local MP4 a WEBM",
-        "focus_phrase": "optimizar videos MP4 en WEBM VP9 ligeros para páginas web",
+        "title": "Convertir MP4 a WEBM Optimizado para Web",
+        "description": "Comprime videos MP4 a formato WEBM para incrustar en páginas web rápidas con menor peso.",
+        "h1": "Convertir MP4 a WEBM Ligero para Web",
+        "placeholder": "Pega un enlace o abre el convertidor MP4 a WEBM",
+        "focus_phrase": "optimizar videos MP4 en WEBM ligeros para páginas web",
     },
     {
         "path": "/extraer-audio-de-video",
@@ -422,10 +423,10 @@ FACTORY_BLUEPRINTS: list[dict[str, Any]] = [
         "short_label": "Extraer Audio",
         "badge_text": "AUD",
         "badge_class": "bg-dark",
-        "title": "Extraer Audio de Cualquier Video Online o Local Gratis",
+        "title": "Extraer Audio de Cualquier Video Gratis Online",
         "description": "Separa la pista de sonido de videos MP4, MOV, MKV o enlaces de redes sociales y guárdala en MP3, M4A o WAV.",
         "h1": "Extraer Audio de Cualquier Video en MP3 o WAV",
-        "placeholder": "Pega un enlace o sube tu video al extractor FFmpeg",
+        "placeholder": "Pega un enlace o sube tu video al extractor de audio",
         "focus_phrase": "separar el sonido de cualquier archivo o enlace de video fácilmente",
     },
     # --- CLUSTER 4: subtitulos (4) ---
@@ -678,7 +679,7 @@ def _materialize_blueprint(bp: dict[str, Any]) -> dict[str, Any]:
         "editorial_heading": f"{bp['breadcrumb']}: Guía Rápida y Segura en {{SITE_NAME}}",
         "editorial_paragraphs": [
             f"Esta herramienta especializada de {{SITE_NAME}} está diseñada específicamente para {focus}, evitando anuncios engañosos, redirecciones y software dudoso.",
-            "Todo el procesamiento de enlaces públicos, fusión de audio/video con FFmpeg y conversión de formatos se realiza de forma limpia y optimizada para escritorio y móvil.",
+            "Todo el procesamiento de enlaces públicos, fusión de audio/video en alta definición y conversión de formatos se realiza de forma limpia y optimizada para escritorio y móvil.",
         ],
         "steps": [
             ("Prepara el enlace o archivo", f"Copia la dirección pública de {plat_name} o ten listo tu archivo multimedia."),
@@ -687,7 +688,7 @@ def _materialize_blueprint(bp: dict[str, Any]) -> dict[str, Any]:
             ("Descarga o reproduce al instante", "Guarda el archivo final directamente en tu dispositivo."),
         ],
         "faqs": [
-            (f"¿Es gratuito usar {bp['breadcrumb']} en {{SITE_NAME}}?", "Sí. El acceso a todas las herramientas de análisis, descarga pública y conversión FFmpeg es 100% gratuito y sin límites artificiales."),
+            (f"¿Es gratuito usar {bp['breadcrumb']} en {{SITE_NAME}}?", "Sí. El acceso a todas las herramientas de análisis, descarga pública y conversión de formatos es 100% gratuito y sin límites artificiales."),
             ("¿Funciona desde el teléfono móvil y desde computadora?", "Sí, la interfaz se adapta a Safari en iPhone, Chrome en Android y navegadores de escritorio en Windows o Mac."),
             ("¿Se descargan videos privados o con DRM?", "No. Únicamente procesamos contenido público accesible sin sesión y sin protección DRM."),
         ],
@@ -701,7 +702,7 @@ def _materialize_blueprint(bp: dict[str, Any]) -> dict[str, Any]:
     if tool == "convert":
         fmt_up = (target or "mp4").upper()
         payload["tool_cta_title"] = f"¿Ya tienes el archivo en tu dispositivo listo para pasar a {fmt_up}?"
-        payload["tool_cta_btn"] = f"Abrir Convertidor a {fmt_up} (FFmpeg)"
+        payload["tool_cta_btn"] = f"Abrir Convertidor a {fmt_up}"
     elif tool == "subtitles":
         payload["tool_cta_title"] = "¿Quieres extraer directamente el texto o subtítulo cronometrado?"
         payload["tool_cta_btn"] = "Abrir Extractor de Subtítulos"
@@ -776,10 +777,17 @@ def _prioritized_remaining_blueprints(cluster: str = "auto") -> list[dict[str, A
 
 
 def seed_initial_factory_wave() -> int:
-    """Seed Wave-1 factory pages once if the dynamic table is completely empty."""
-    if get_dynamic_factory_pages():
-        return 0
+    """Seed Wave-1 factory pages once if empty, and refresh existing blueprint copy."""
     bp_map = {bp["path"]: bp for bp in FACTORY_BLUEPRINTS}
+    existing = get_dynamic_factory_pages()
+    if existing:
+        updates = [
+            (p["path"], _materialize_blueprint(bp_map[p["path"]]))
+            for p in existing
+            if p["path"] in bp_map
+        ]
+        sync_factory_pages_payloads(updates)
+        return 0
     batch: list[tuple[str, str, dict[str, Any]]] = []
     for path in WAVE1_DEFAULT_PATHS:
         bp = bp_map.get(path)

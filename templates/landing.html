@@ -35,7 +35,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/static/styles.css?v=2.0.0" />
+  <link rel="stylesheet" href="/static/styles.css?v=2.1.0" />
 
   {% if gsc_verification_code %}
   <meta name="google-site-verification" content="{{ gsc_verification_code }}" />
@@ -98,11 +98,6 @@
     <!-- Hero Block -->
     <section class="main-block_v2">
       <div class="wrapper hero-container">
-        <div class="local-engine-status" id="engine-status-pill">
-          <span class="status-dot"></span>
-          <span id="engine-status-text">Verificando motor (yt-dlp + FFmpeg)...</span>
-        </div>
-
         {% if page.platform %}
         <div class="platform-pill-bar" id="active-platform-bar">
           <span id="active-platform-text">Modo: {{ page.platform }}</span>
@@ -175,20 +170,18 @@
           <span id="extractors-count">1,700</span> sitios.
         </p>
 
-        <!-- Quick Tutorial & Local Engine Trust Row -->
+        <!-- Quick Tutorial Row -->
         <div class="main-form__watch">
           <a href="#guide-section" class="watch-link">
             <span class="play-circle" aria-hidden="true">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="#0075ff">
-                <circle cx="12" cy="12" r="11" fill="#0075ff" />
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="#ff5a36">
+                <circle cx="12" cy="12" r="11" fill="#ff5a36" />
                 <polygon points="10,7.5 17,12 10,16.5" fill="#ffffff" />
               </svg>
             </span>
             <span class="watch-link__text">¿Cómo descargar?</span>
           </a>
           <span class="watch-muted">Mira la guía rápida</span>
-          <span class="dot-sep">·</span>
-          <button type="button" class="text-action-btn" id="open-folder-hero-btn">Abrir carpeta local</button>
         </div>
       </div>
     </section>
@@ -369,8 +362,8 @@
           </a>
         </nav>
 
-        <!-- All Sites & Local Tools 4-Column Grid (Real SEO Spoke Links) -->
-        <h2 class="section-heading-center">Todos los sitios y herramientas locales</h2>
+        <!-- All Sites & Tools Grid (Real SEO Spoke Links) -->
+        <h2 class="section-heading-center">Plataformas y herramientas disponibles</h2>
 
         <div class="other-services" aria-label="Plataformas y convertidores disponibles">
           {% for item in grid_items %}
@@ -389,14 +382,13 @@
         <div class="downloads-card">
           <div class="downloads-card__header">
             <div>
-              <h2>Mis Descargas y Conversiones Locales</h2>
-              <p class="downloads-path-hint">Carpeta: <code id="downloads-dir-path">downloads/</code></p>
+              <h2>Mis Descargas y Conversiones</h2>
+              <p class="downloads-path-hint">Archivos recientes listos para guardar en tu dispositivo.</p>
             </div>
             <div class="downloads-header-actions">
               <input type="search" id="downloads-search" class="downloads-search-input" placeholder="Buscar archivo..." aria-label="Buscar en descargas" />
               <button type="button" class="btn-small-outline" id="refresh-downloads-btn">Actualizar</button>
-              <button type="button" class="btn-small-green" id="open-downloads-folder-btn">Abrir carpeta</button>
-              <button type="button" class="btn-small-outline" id="open-converter-inline-btn">Convertir archivo local</button>
+              <button type="button" class="btn-small-green" id="open-converter-inline-btn">Convertir archivo</button>
             </div>
           </div>
 
@@ -472,9 +464,6 @@
               <div>
                 <h3>{{ step_title }}</h3>
                 <p>{{ step_desc }}</p>
-                {% if loop.last %}
-                <button type="button" class="install-helper-button" id="guide-open-folder-btn">Abrir carpeta de descargas</button>
-                {% endif %}
               </div>
             </div>
             <div class="guide-step__visual" aria-hidden="true">
@@ -485,7 +474,7 @@
               {% elif loop.index == 3 %}
               <div class="mock-pills"><span>MP4 4K</span><span>MP3 320k</span><span>SRT / TXT</span></div>
               {% else %}
-              <div class="mock-done">✓ Guardado en <code>downloads/</code></div>
+              <div class="mock-done">✓ Archivo listo para descargar</div>
               {% endif %}
             </div>
           </li>
@@ -518,7 +507,7 @@
           <div class="split-block__text">
             <h2>Descargador en Alta Definición: Desde SD hasta Ultra HD 4K</h2>
             <p>
-              Combina automáticamente video y audio con FFmpeg para entregarte la máxima resolución disponible en cada plataforma: SD (360p/480p), HD (720p), Full HD (1080p), 2K y 4K Ultra HD en formato MP4 estándar, así como extracción limpia de audio y subtítulos.
+              Combina automáticamente video y audio en alta definición para entregarte la máxima resolución disponible en cada plataforma: SD (360p/480p), HD (720p), Full HD (1080p), 2K y 4K Ultra HD en formato MP4 estándar, así como extracción limpia de audio y subtítulos.
             </p>
           </div>
           <div class="split-block__graphic" aria-hidden="true">
@@ -555,8 +544,8 @@
     <div class="wrapper footer-inner">
       <div class="footer-brand-col">
         <span class="brand-wordmark footer-logo">{{ site_name }}</span>
-        <p class="footer-copy">{{ site_name }} · yt-dlp + FFmpeg</p>
-        <p class="footer-versions" id="footer-versions">100% Privado · Sin anuncios</p>
+        <p class="footer-copy">{{ site_name }} · Descargador y Convertidor Online</p>
+        <p class="footer-versions">Rápido · Gratuito · Sin registros</p>
       </div>
 
       <div class="footer-links-grid">
@@ -580,17 +569,16 @@
           <a href="/convertir-mp4-a-gif">Convertir MP4 a GIF</a>
           <a href="/convertir-video-a-mp4">Convertir MOV / MKV a MP4</a>
           <a href="/descargar-subtitulos-youtube">Subtítulos y Transcripción</a>
-          <a href="/panel">Panel de Control ({{ total_pages_count }} págs)</a>
         </div>
       </div>
     </div>
   </footer>
 
-  <!-- Modal: Local FFmpeg Converter -->
+  <!-- Modal: Media Converter -->
   <div class="modal-backdrop hidden" id="converter-modal" role="dialog" aria-modal="true" aria-labelledby="converter-modal-title">
     <div class="modal-card">
       <div class="modal-header">
-        <h3 id="converter-modal-title">Convertidor Multimedia Local (FFmpeg)</h3>
+        <h3 id="converter-modal-title">Convertidor de Video y Audio</h3>
         <button type="button" class="modal-close-btn" data-close-modal="converter-modal" aria-label="Cerrar">×</button>
       </div>
       <form id="converter-form" class="modal-body">
@@ -723,6 +711,6 @@
 
   <div class="toast-container" id="toast-container" aria-live="polite"></div>
 
-  <script src="/static/app.js?v=1.3.0"></script>
+  <script src="/static/app.js?v=2.1.0"></script>
 </body>
 </html>

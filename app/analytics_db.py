@@ -592,6 +592,27 @@ def delete_factory_page(path: str) -> bool:
             conn.close()
 
 
+def sync_factory_pages_payloads(pages: list[tuple[str, dict[str, Any]]]) -> int:
+    """Refresh stored JSON payloads for existing Fábrica SEO pages."""
+    if not pages:
+        return 0
+    updated = 0
+    with _DB_LOCK:
+        conn = _connect()
+        try:
+            for path, payload in pages:
+                cur = conn.execute(
+                    "UPDATE seo_factory_pages SET payload_json = ? WHERE path = ?",
+                    (json.dumps(payload, ensure_ascii=False), path),
+                )
+                if cur.rowcount > 0:
+                    updated += 1
+            conn.commit()
+            return updated
+        finally:
+            conn.close()
+
+
 def get_factory_runs(limit: int = 15) -> list[dict[str, Any]]:
     """Return recent Fábrica SEO run logs."""
     with _DB_LOCK:
