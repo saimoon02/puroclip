@@ -35,7 +35,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Oswald:wght@400;500&family=Roboto:wght@400;500;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/static/styles.css?v=1.3.0" />
+  <link rel="stylesheet" href="/static/styles.css?v=1.4.0" />
 
   {% if gsc_verification_code %}
   <meta name="google-site-verification" content="{{ gsc_verification_code }}" />
@@ -93,25 +93,9 @@
     <!-- Hero Block -->
     <section class="main-block_v2">
       <div class="wrapper hero-container">
-        <!-- Glossy 3D-style downward lime arrow emblem -->
+        <!-- Glossy 3D downward lime arrow emblem -->
         <div class="hero-emblem" aria-hidden="true">
-          <svg width="86" height="68" viewBox="0 0 86 68" fill="none" xmlns="http://www.w3.org/2000/svg">
-            <defs>
-              <linearGradient id="sfArrowBody" x1="43" y1="0" x2="43" y2="66" gradientUnits="userSpaceOnUse">
-                <stop offset="0%" stop-color="#9BE32B" />
-                <stop offset="55%" stop-color="#7ED214" />
-                <stop offset="100%" stop-color="#5DB008" />
-              </linearGradient>
-              <linearGradient id="sfArrowGloss" x1="43" y1="2" x2="43" y2="38" gradientUnits="userSpaceOnUse">
-                <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.55" />
-                <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.05" />
-              </linearGradient>
-            </defs>
-            <path d="M18 2 H28 V34 H10 L43 66 L76 34 H58 V2 H68 V28 H82 L43 67 L4 28 H18 V2 Z" fill="#4D9407" opacity="0.22" />
-            <path d="M19 0 H30 V32 H12 L43 63 L74 32 H56 V0 H67 V26 H81 L43 65 L5 26 H19 V0 Z" fill="url(#sfArrowBody)" />
-            <path d="M32 0 H54 V32 H69 L43 58 L17 32 H32 V0 Z" fill="url(#sfArrowBody)" />
-            <path d="M34 3 H52 V34 H64 L43 54 L22 34 H34 V3 Z" fill="url(#sfArrowGloss)" />
-          </svg>
+          <img src="/static/hero-emblem.png?v=1.4.0" alt="" class="hero-emblem-img" width="84" height="84" loading="eager" decoding="async" />
         </div>
 
         {% if page.platform %}
@@ -538,10 +522,7 @@
             </p>
           </div>
           <div class="split-block__graphic" aria-hidden="true">
-            <div class="badge-4k-card">
-              <span class="badge-4k-top">4K</span>
-              <span class="badge-4k-sub">FULL HD · 1080P · MP4</span>
-            </div>
+            <img src="/static/feature-4k.png?v=1.4.0" alt="Descarga videos en 4K Ultra HD, Full HD 1080p, MP4 y MP3" class="feature-4k-img" width="380" height="247" loading="lazy" decoding="async" />
           </div>
         </div>
       </div>

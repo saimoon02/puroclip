@@ -1,4 +1,16 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
-  <rect width="64" height="64" rx="14" fill="#f9f9f9" stroke="#7ed214" stroke-width="4" />
-  <path d="M22 12 H42 V32 H52 L32 52 L12 32 H22 Z" fill="#7ed214" />
+  <defs>
+    <linearGradient id="pcBg" x1="8" y1="4" x2="56" y2="60" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#9BE32B" />
+      <stop offset="55%" stop-color="#7ED214" />
+      <stop offset="100%" stop-color="#52A305" />
+    </linearGradient>
+    <linearGradient id="pcGloss" x1="32" y1="2" x2="32" y2="30" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.38" />
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0" />
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="16" fill="url(#pcBg)" />
+  <rect x="2" y="2" width="60" height="30" rx="14" fill="url(#pcGloss)" />
+  <path d="M26 14 H38 V33 H47 L32 49 L17 33 H26 Z" fill="#FFFFFF" />
 </svg>

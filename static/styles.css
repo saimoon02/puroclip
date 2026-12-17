@@ -156,7 +156,7 @@ body {
 
 /* Hero Section */
 .main-block_v2 {
-  background-color: var(--bg-page);
+  background: radial-gradient(640px 240px at 50% 0%, rgba(126, 210, 20, 0.09), transparent 72%), var(--bg-page);
   padding: 28px 0 32px;
   text-align: center;
 }
@@ -169,6 +169,16 @@ body {
 
 .hero-emblem {
   margin-bottom: 14px;
+}
+
+.hero-emblem-img {
+  width: 84px;
+  height: 84px;
+  border-radius: 20px;
+  object-fit: cover;
+  box-shadow: 0 10px 24px rgba(126, 210, 20, 0.22), 0 2px 6px rgba(0, 0, 0, 0.06);
+  display: block;
+  margin: 0 auto;
 }
 
 .platform-pill-bar {
@@ -1429,7 +1439,7 @@ body {
 
 .split-block {
   display: grid;
-  grid-template-columns: 1.5fr 0.8fr;
+  grid-template-columns: 1.25fr 1fr;
   gap: 28px;
   align-items: center;
   padding: 20px 0;
@@ -1449,6 +1459,16 @@ body {
 .split-block__graphic {
   display: flex;
   justify-content: center;
+}
+
+.feature-4k-img {
+  width: 100%;
+  max-width: 380px;
+  height: auto;
+  border-radius: 14px;
+  border: 1px solid #e2e8f0;
+  box-shadow: 0 12px 30px rgba(15, 23, 42, 0.08);
+  display: block;
 }
 
 .badge-4k-card {
