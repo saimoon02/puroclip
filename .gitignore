@@ -1,0 +1,13 @@
+.env
+.env.*
+!.env.example
+data/
+downloads/
+__pycache__/
+*.pyc
+*.pyo
+*.db
+*.db-shm
+*.db-wal
+.pytest_cache/
+.vscode/

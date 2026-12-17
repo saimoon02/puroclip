@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mi panel — {{ site_name }} Control &amp; Fábrica SEO</title>
+  <meta name="robots" content="noindex, nofollow" />
+  <link rel="icon" type="image/svg+xml" href="/static/favicon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Roboto:wght@400;500;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/panel.css?v=1.0.0" />
+</head>
+<body>
+  <div class="panel-shell">
+    <!-- Left Sidebar -->
+    <aside class="panel-sidebar">
+      <div class="sidebar-brand">
+        <span class="sidebar-logo-icon">P</span>
+        <div>
+          <strong>Mi panel</strong>
+          <span>{{ site_name }} {{ site_badge }}</span>
+        </div>
+      </div>
+
+      <div class="sidebar-section-label">MÓDULOS</div>
+      <nav class="sidebar-nav" aria-label="Navegación del panel">
+        <button type="button" class="sidebar-tab active" data-tab="visitas">
+          <span class="tab-dot"></span> Visitas
+        </button>
+        <button type="button" class="sidebar-tab" data-tab="fabrica">
+          <span class="tab-dot dot-lime"></span> Fábrica SEO
+          <span class="tab-pill" id="sidebar-pages-count">0</span>
+        </button>
+        <button type="button" class="sidebar-tab" data-tab="ingresos">
+          <span class="tab-dot dot-orange"></span> Ingresos
+        </button>
+        <button type="button" class="sidebar-tab" data-tab="config">
+          <span class="tab-dot"></span> Configuración
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <a href="/" class="sidebar-back-link">← Volver a la web pública</a>
+        <a href="/sitemap.xml" target="_blank" class="sidebar-back-link">Ver sitemap.xml ↗</a>
+        {% if admin_protected %}
+        <form method="post" action="/panel/logout">
+          <button type="submit" class="sidebar-back-link" style="background:none;border:0;padding:0;cursor:pointer;text-align:left;width:100%;">Cerrar sesión</button>
+        </form>
+        {% endif %}
+      </div>
+    </aside>
+
+    <!-- Main Workspace -->
+    <main class="panel-main">
+      <header class="panel-topbar">
+        <div>
+          <h1 id="panel-page-title">Visitas</h1>
+          <p class="panel-subtitle" id="panel-origin-hint">{{ origin }} · Datos reales locales en SQLite</p>
+        </div>
+        <div class="topbar-actions">
+          <span class="live-pill"><span class="live-dot"></span> En directo</span>
+          <button type="button" class="btn-dark-outline" id="panel-refresh-btn">Actualizar</button>
+        </div>
+      </header>
+
+      <!-- TAB 1: VISITAS -->
+      <section class="panel-view" id="tab-visitas">
+        <div class="kpi-grid-4">
+          <div class="kpi-card">
+            <span class="kpi-label">Páginas SEO activas</span>
+            <strong class="kpi-value" id="kpi-total-pages">0</strong>
+            <span class="kpi-sub" id="kpi-pages-breakdown">18 base + 0 fábrica</span>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">Visitas totales registradas</span>
+            <strong class="kpi-value accent-orange" id="kpi-total-views">0</strong>
+            <span class="kpi-sub" id="kpi-today-views">0 hoy</span>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">Visitas desde Google</span>
+            <strong class="kpi-value" id="kpi-google-views">0</strong>
+            <span class="kpi-sub" id="kpi-google-share">0% orgánico Google</span>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">Usos de herramientas</span>
+            <strong class="kpi-value accent-lime" id="kpi-tool-events">0</strong>
+            <span class="kpi-sub">Análisis, descargas y FFmpeg</span>
+          </div>
+        </div>
+
+        <div class="panel-grid-2">
+          <div class="dark-card">
+            <div class="card-head">
+              <h2>Visitas por día (últimos 14 días)</h2>
+              <span class="badge-muted">Total vs. Google</span>
+            </div>
+            <div class="bar-chart" id="daily-views-chart"></div>
+          </div>
+
+          <div class="dark-card">
+            <div class="card-head">
+              <h2>Páginas más visitadas</h2>
+              <span class="badge-muted">Top URLs</span>
+            </div>
+            <div class="list-rows" id="top-pages-list"></div>
+          </div>
+        </div>
+
+        <div class="panel-grid-2">
+          <div class="dark-card">
+            <div class="card-head">
+              <h2>De dónde vienen</h2>
+              <span class="badge-muted">País / Idioma</span>
+            </div>
+            <div class="list-rows" id="countries-list"></div>
+          </div>
+
+          <div class="dark-card">
+            <div class="card-head">
+              <h2>Cómo llegan</h2>
+              <span class="badge-muted">Fuente de tráfico</span>
+            </div>
+            <div class="list-rows" id="sources-list"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: FÁBRICA SEO -->
+      <section class="panel-view hidden" id="tab-fabrica">
+        <div class="dark-card factory-control-card">
+          <div>
+            <h2>Fábrica Programática SEO (Estilo Adrián Sáenz)</h2>
+            <p class="muted-text">
+              Prioriza automáticamente las categorías que generan más tráfico y crea páginas únicas en español (SSR + Schema.org + Sitemap) listas para indexar sin reiniciar el servidor.
+            </p>
+            <div class="factory-stats-line">
+              <span>Publicadas de fábrica: <strong id="fac-published-count">0</strong></span>
+              <span>·</span>
+              <span>Pendientes en cola: <strong id="fac-remaining-count">0</strong></span>
+              <span>·</span>
+              <span>Catálogo total: <strong id="fac-catalog-count">0</strong></span>
+            </div>
+          </div>
+
+          <div class="factory-controls">
+            <select id="factory-cluster-select" class="dark-input" aria-label="Clúster">
+              <option value="auto">Automático (por tráfico real)</option>
+              <option value="formatos">Formatos y Calidades</option>
+              <option value="dispositivos">Dispositivos (iPhone / Android / PC)</option>
+              <option value="convertidores">Convertidores FFmpeg</option>
+              <option value="subtitulos">Subtítulos y Transcripción</option>
+              <option value="paises">Países (España / México / Latam)</option>
+            </select>
+            <select id="factory-count-select" class="dark-input" aria-label="Cantidad a generar">
+              <option value="5">+5 páginas</option>
+              <option value="10" selected>+10 páginas</option>
+              <option value="15">+15 páginas</option>
+            </select>
+            <label class="dark-check">
+              <input type="checkbox" id="factory-indexnow-check" />
+              <span>Avisar a IndexNow</span>
+            </label>
+            <button type="button" class="btn-orange" id="run-factory-btn">Ejecutar Fábrica ahora</button>
+            <button type="button" class="btn-dark-outline" id="ping-indexnow-btn">Ping IndexNow</button>
+          </div>
+        </div>
+
+        <div class="panel-grid-2">
+          <div class="dark-card">
+            <div class="card-head">
+              <h2>Páginas generadas por la Fábrica</h2>
+              <span class="badge-muted" id="fac-table-badge">0 activas</span>
+            </div>
+            <div class="table-wrap">
+              <table class="dark-table">
+                <thead>
+                  <tr>
+                    <th>Ruta</th>
+                    <th>Clúster</th>
+                    <th>Acciones</th>
+                  </tr>
+                </thead>
+                <tbody id="factory-pages-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="dark-card">
+            <div class="card-head">
+              <h2>Historial de ejecuciones</h2>
+              <span class="badge-muted">Registro</span>
+            </div>
+            <div class="list-rows" id="factory-runs-list"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 3: INGRESOS -->
+      <section class="panel-view hidden" id="tab-ingresos">
+        <div class="revenue-mode-bar">
+          <div class="mode-pills">
+            <button type="button" class="mode-pill active" id="mode-current-btn">Tráfico real actual</button>
+            <button type="button" class="mode-pill" id="mode-target-btn">Simulador Meta ($179/día)</button>
+          </div>
+          <span class="muted-text" id="revenue-mode-caption">Cálculo transparente basado en visitas reales y tasas configuradas</span>
+        </div>
+
+        <div class="kpi-grid-3">
+          <div class="kpi-card">
+            <span class="kpi-label">Ingresos al día</span>
+            <strong class="kpi-value big-money" id="rev-daily">$0.00</strong>
+            <span class="kpi-sub" id="rev-daily-sub">0 visitas/día</span>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">Al mes (est.)</span>
+            <strong class="kpi-value" id="rev-monthly">$0.00</strong>
+            <span class="kpi-sub">Proyección × 30 días</span>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">Al año (est.)</span>
+            <strong class="kpi-value" id="rev-annual">$0.00</strong>
+            <span class="kpi-sub">Proyección × 365 días</span>
+          </div>
+        </div>
+
+        <div class="kpi-grid-3">
+          <div class="dark-card">
+            <span class="kpi-label">Anuncios (Google AdSense)</span>
+            <strong class="kpi-value small-money" id="rev-ads-daily">$0.00 / día</strong>
+            <p class="muted-text" id="rev-ads-formula">$3.00 por cada 1,000 visitas</p>
+          </div>
+          <div class="dark-card">
+            <span class="kpi-label">Afiliación contextual</span>
+            <strong class="kpi-value small-money" id="rev-aff-daily">$0.00 / día</strong>
+            <p class="muted-text" id="rev-aff-formula">1.0% CTR × $0.10 por clic</p>
+          </div>
+          <div class="dark-card">
+            <span class="kpi-label">Clics reales registrados</span>
+            <strong class="kpi-value small-money accent-lime" id="rev-real-clicks">0 clics</strong>
+            <p class="muted-text" id="rev-real-clicks-usd">$0.00 est. por EPC de socios</p>
+          </div>
+        </div>
+
+        <div class="panel-grid-2">
+          <div class="dark-card">
+            <div class="card-head">
+              <h2>Simulador interactivo de escalado</h2>
+              <span class="badge-muted">Ajusta los parámetros</span>
+            </div>
+            <div class="sim-controls">
+              <label class="sim-field">
+                <span>Visitas diarias: <strong id="sim-visits-val">44,750</strong></span>
+                <input type="range" id="sim-visits-slider" min="500" max="100000" step="250" value="44750" />
+              </label>
+              <label class="sim-field">
+                <span>RPM AdSense (USD / 1,000 visitas): <strong id="sim-rpm-val">$3.00</strong></span>
+                <input type="range" id="sim-rpm-slider" min="0.5" max="15" step="0.25" value="3.0" />
+              </label>
+              <label class="sim-field">
+                <span>CTR Afiliados (%): <strong id="sim-ctr-val">1.0%</strong></span>
+                <input type="range" id="sim-ctr-slider" min="0.2" max="5" step="0.1" value="1.0" />
+              </label>
+              <label class="sim-field">
+                <span>EPC Afiliado (USD / clic): <strong id="sim-epc-val">$0.10</strong></span>
+                <input type="range" id="sim-epc-slider" min="0.05" max="1.0" step="0.05" value="0.10" />
+              </label>
+            </div>
+            <div class="sim-result-box" id="sim-result-text"></div>
+          </div>
+
+          <div class="dark-card">
+            <div class="card-head">
+              <h2>Clics reales por socio afiliado</h2>
+              <span class="badge-muted">Tracking /go/{slug}</span>
+            </div>
+            <div class="list-rows" id="partner-clicks-list"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 4: CONFIGURACIÓN -->
+      <section class="panel-view hidden" id="tab-config">
+        <div class="panel-grid-2">
+          <form class="dark-card config-form" id="settings-form">
+            <div class="card-head">
+              <h2>Integraciones Google y Monetización</h2>
+              <span class="badge-muted">Inyección automática en &lt;head&gt;</span>
+            </div>
+
+            <label class="dark-check">
+              <input type="checkbox" id="cfg-adsense-enabled" />
+              <span>Activar anuncios de Google AdSense en las páginas públicas</span>
+            </label>
+
+            <div class="form-grid-2">
+              <label class="dark-field">
+                <span>Google AdSense Publisher ID</span>
+                <input type="text" id="cfg-adsense-client" class="dark-input" placeholder="ca-pub-1234567890123456" />
+              </label>
+              <label class="dark-field">
+                <span>Bloque AdSense (Slot ID)</span>
+                <input type="text" id="cfg-adsense-slot-top" class="dark-input" placeholder="1234567890" />
+              </label>
+            </div>
+
+            <div class="form-grid-2">
+              <label class="dark-field">
+                <span>Google Analytics 4 (Measurement ID)</span>
+                <input type="text" id="cfg-ga4-id" class="dark-input" placeholder="G-XXXXXXXXXX" />
+              </label>
+              <label class="dark-field">
+                <span>Search Console (código verificación)</span>
+                <input type="text" id="cfg-gsc-code" class="dark-input" placeholder="token-de-verificacion" />
+              </label>
+            </div>
+
+            <label class="dark-check">
+              <input type="checkbox" id="cfg-affiliates-enabled" />
+              <span>Mostrar tarjeta contextual de herramientas recomendadas (afiliación)</span>
+            </label>
+
+            <div class="form-grid-2">
+              <label class="dark-field">
+                <span>RPM AdSense estimado (USD)</span>
+                <input type="number" step="0.1" min="0" id="cfg-rpm" class="dark-input" />
+              </label>
+              <label class="dark-field">
+                <span>Meta diaria objetivo (USD)</span>
+                <input type="number" step="1" min="1" id="cfg-target-usd" class="dark-input" />
+              </label>
+            </div>
+
+            <div class="form-grid-2">
+              <label class="dark-field">
+                <span>CTR afiliados estimado (%)</span>
+                <input type="number" step="0.1" min="0" id="cfg-ctr" class="dark-input" />
+              </label>
+              <label class="dark-field">
+                <span>EPC afiliados promedio (USD)</span>
+                <input type="number" step="0.01" min="0" id="cfg-epc" class="dark-input" />
+              </label>
+            </div>
+
+            <div class="dark-field">
+              <span>Clave IndexNow generada automáticamente</span>
+              <div class="indexnow-key-box">
+                <code id="cfg-indexnow-key">...</code>
+                <a id="cfg-indexnow-link" href="#" target="_blank" class="btn-dark-outline">Abrir .txt</a>
+              </div>
+            </div>
+
+            <button type="submit" class="btn-orange">Guardar configuración</button>
+          </form>
+
+          <div class="dark-card">
+            <div class="card-head">
+              <h2>Enlaces de Afiliación Contextual</h2>
+              <span class="badge-muted">Sustituye por tus links de referido</span>
+            </div>
+            <div class="offers-editor-list" id="offers-editor-list"></div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div class="panel-toast-container" id="panel-toast-container"></div>
+  <script src="/static/panel.js?v=1.0.0"></script>
+</body>
+</html>

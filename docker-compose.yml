@@ -1,0 +1,18 @@
+services:
+  puroclip:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      - SITE_NAME=${SITE_NAME:-PuroClip}
+      - SITE_BADGE=${SITE_BADGE:-HD}
+      - SITE_URL=${SITE_URL:-https://puroclip.com}
+      - ADMIN_TOKEN=${ADMIN_TOKEN:-}
+    volumes:
+      - puroclip_data:/app/data
+      - puroclip_downloads:/app/downloads
+    restart: unless-stopped
+
+volumes:
+  puroclip_data:
+  puroclip_downloads:

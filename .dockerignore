@@ -1,0 +1,12 @@
+.env
+.git
+.gitignore
+__pycache__/
+*.pyc
+*.pyo
+*.db
+data/
+downloads/
+tests/
+iniciar_app.bat
+iniciar_app.ps1

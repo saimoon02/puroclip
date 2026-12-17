@@ -1,0 +1,747 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{{ page.title }}</title>
+  <meta name="description" content="{{ page.description }}" />
+  <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1" />
+  <meta name="theme-color" content="#7ed214" />
+
+  <link rel="canonical" href="{{ canonical_url }}" />
+  <link rel="alternate" hreflang="es" href="{{ canonical_url }}" />
+  <link rel="alternate" hreflang="x-default" href="{{ canonical_url }}" />
+  <link rel="icon" type="image/svg+xml" href="/static/favicon.svg" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+
+  <!-- Open Graph / Social -->
+  <meta property="og:type" content="website" />
+  <meta property="og:locale" content="es_ES" />
+  <meta property="og:site_name" content="{{ site_name }}" />
+  <meta property="og:title" content="{{ page.title }}" />
+  <meta property="og:description" content="{{ page.description }}" />
+  <meta property="og:url" content="{{ canonical_url }}" />
+  <meta property="og:image" content="{{ origin }}/static/og-cover.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="{{ site_name }} — {{ page.h1 }}" />
+
+  <!-- Twitter / X Card -->
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="{{ page.title }}" />
+  <meta name="twitter:description" content="{{ page.description }}" />
+  <meta name="twitter:image" content="{{ origin }}/static/og-cover.png" />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Oswald:wght@400;500&family=Roboto:wght@400;500;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/styles.css?v=1.3.0" />
+
+  {% if gsc_verification_code %}
+  <meta name="google-site-verification" content="{{ gsc_verification_code }}" />
+  {% endif %}
+
+  {% if ga4_measurement_id %}
+  <script async src="https://www.googletagmanager.com/gtag/js?id={{ ga4_measurement_id }}"></script>
+  <script>
+    window.dataLayer = window.dataLayer || [];
+    function gtag(){dataLayer.push(arguments);}
+    gtag('js', new Date());
+    gtag('config', '{{ ga4_measurement_id }}');
+  </script>
+  {% endif %}
+
+  {% if adsense.enabled and adsense.client_id %}
+  <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client={{ adsense.client_id }}" crossorigin="anonymous"></script>
+  {% endif %}
+
+  <script type="application/ld+json">{{ json_ld | safe }}</script>
+</head>
+<body data-initial-platform="{{ page.platform or '' }}" data-initial-tool="{{ page.tool or '' }}" data-initial-target="{{ page.target or '' }}">
+  <!-- Header -->
+  <header class="header_v2">
+    <div class="wrapper header__inner">
+      <a href="/" class="brand-logo" title="{{ site_name }} — Inicio">
+        <span class="brand-wordmark">{{ site_name | lower }}</span>
+        <span class="brand-badge">{{ site_badge }}</span>
+      </a>
+
+      <nav class="nav-top-2" id="nav_top" aria-label="Navegación principal">
+        <a href="/descargar-videos-youtube" class="nav-top-2__item{% if page.path == '/descargar-videos-youtube' %} active{% endif %}">YouTube</a>
+        <a href="/descargar-videos-facebook" class="nav-top-2__item{% if page.path == '/descargar-videos-facebook' %} active{% endif %}">Facebook</a>
+        <a href="/descargar-videos-instagram" class="nav-top-2__item{% if page.path == '/descargar-videos-instagram' %} active{% endif %}">Instagram</a>
+        <a href="/descargar-videos-tiktok" class="nav-top-2__item{% if page.path == '/descargar-videos-tiktok' %} active{% endif %}">TikTok</a>
+        <a href="/convertir-mp4-a-mp3" class="nav-top-2__item{% if page.path == '/convertir-mp4-a-mp3' %} active{% endif %}">Convertidor</a>
+        <a href="#downloads-section" class="nav-top-2__item nav-downloads-link">
+          Mis Descargas <span class="nav-count-badge" id="nav-downloads-count">0</span>
+        </a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="top">
+    {% if page.path != '/' %}
+    <div class="wrapper">
+      <nav class="breadcrumb-nav" aria-label="Ruta de navegación">
+        <a href="/">Inicio</a>
+        <span class="breadcrumb-sep" aria-hidden="true">›</span>
+        <span aria-current="page">{{ page.breadcrumb }}</span>
+      </nav>
+    </div>
+    {% endif %}
+
+    <!-- Hero Block -->
+    <section class="main-block_v2">
+      <div class="wrapper hero-container">
+        <!-- Glossy 3D-style downward lime arrow emblem -->
+        <div class="hero-emblem" aria-hidden="true">
+          <svg width="86" height="68" viewBox="0 0 86 68" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <linearGradient id="sfArrowBody" x1="43" y1="0" x2="43" y2="66" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#9BE32B" />
+                <stop offset="55%" stop-color="#7ED214" />
+                <stop offset="100%" stop-color="#5DB008" />
+              </linearGradient>
+              <linearGradient id="sfArrowGloss" x1="43" y1="2" x2="43" y2="38" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.55" />
+                <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.05" />
+              </linearGradient>
+            </defs>
+            <path d="M18 2 H28 V34 H10 L43 66 L76 34 H58 V2 H68 V28 H82 L43 67 L4 28 H18 V2 Z" fill="#4D9407" opacity="0.22" />
+            <path d="M19 0 H30 V32 H12 L43 63 L74 32 H56 V0 H67 V26 H81 L43 65 L5 26 H19 V0 Z" fill="url(#sfArrowBody)" />
+            <path d="M32 0 H54 V32 H69 L43 58 L17 32 H32 V0 Z" fill="url(#sfArrowBody)" />
+            <path d="M34 3 H52 V34 H64 L43 54 L22 34 H34 V3 Z" fill="url(#sfArrowGloss)" />
+          </svg>
+        </div>
+
+        {% if page.platform %}
+        <div class="platform-pill-bar" id="active-platform-bar">
+          <span id="active-platform-text">Modo: {{ page.platform }}</span>
+          <a href="/" class="platform-reset-btn" title="Volver a todos los sitios">× Todos los sitios</a>
+        </div>
+        {% endif %}
+
+        <h1 class="search-panel__mobile__header" id="hero-title">{{ page.h1 }}</h1>
+
+        <!-- Signature Lime-Bordered Input Bar -->
+        <form class="link-form" id="analyze-form" novalidate>
+          <div class="link-form__input-wrap" id="input-wrap">
+            <input
+              type="url"
+              id="sf_url"
+              name="url"
+              class="link-form__input"
+              placeholder="{{ page.placeholder }}"
+              autocomplete="off"
+              spellcheck="false"
+              aria-label="Enlace del video a descargar"
+            />
+            <button
+              type="button"
+              class="input-icon-btn hidden"
+              id="clear-url-btn"
+              title="Limpiar enlace"
+              aria-label="Limpiar enlace"
+            >
+              ✕
+            </button>
+            <button
+              type="button"
+              class="input-icon-btn paste-btn"
+              id="paste-url-btn"
+              title="Pegar desde el portapapeles"
+              aria-label="Pegar enlace"
+            >
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+                <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+              </svg>
+              <span>Pegar</span>
+            </button>
+          </div>
+          <button type="submit" id="sf_submit" class="link-form__submit">
+            <span id="submit-btn-text">Descargar</span>
+          </button>
+        </form>
+
+        <div class="form-error-banner hidden" id="form-error-banner" role="alert"></div>
+
+        {% if page.tool in ('convert', 'subtitles') %}
+        <div class="tool-cta-banner">
+          <span>{{ page.tool_cta_title }}</span>
+          <button
+            type="button"
+            class="btn-small-green"
+            id="hero-tool-launch-btn"
+            data-tool="{{ page.tool }}"
+            data-target="{{ page.target or '' }}"
+          >
+            {{ page.tool_cta_btn }}
+          </button>
+        </div>
+        {% endif %}
+
+        <p class="terms__string">
+          Sin anuncios, sin rastreadores y compatible con videos públicos de más de
+          <span id="extractors-count">1,700</span> sitios.
+        </p>
+
+        <!-- Quick Tutorial & Local Engine Trust Row -->
+        <div class="main-form__watch">
+          <a href="#guide-section" class="watch-link">
+            <span class="play-circle" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="#0075ff">
+                <circle cx="12" cy="12" r="11" fill="#0075ff" />
+                <polygon points="10,7.5 17,12 10,16.5" fill="#ffffff" />
+              </svg>
+            </span>
+            <span class="watch-link__text">¿Cómo descargar?</span>
+          </a>
+          <span class="watch-muted">Mira la guía rápida</span>
+          <span class="dot-sep">·</span>
+          <button type="button" class="text-action-btn" id="open-folder-hero-btn">Abrir carpeta local</button>
+        </div>
+
+        <div class="local-engine-status" id="engine-status-pill">
+          <span class="status-dot"></span>
+          <span id="engine-status-text">Verificando motor (yt-dlp + FFmpeg)...</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Dynamic Analysis & Download Result Panel -->
+    <section class="result-section hidden" id="result-section" aria-live="polite">
+      <div class="wrapper">
+        <div class="result-loading hidden" id="result-loading">
+          <div class="spinner"></div>
+          <div>
+            <strong>Analizando enlace...</strong>
+            <p>Extrayendo formatos, calidades y subtítulos disponibles.</p>
+          </div>
+        </div>
+
+        <!-- Single Video Result Card -->
+        <div class="result-card hidden" id="video-result-card">
+          <div class="result-card__grid">
+            <div class="result-thumb-col">
+              <div class="result-thumb-box">
+                <img id="res-thumb" src="" alt="Miniatura del video" class="hidden" width="280" height="158" />
+                <div class="result-thumb-placeholder" id="res-thumb-fallback">Sin miniatura</div>
+                <span class="thumb-platform-badge" id="res-platform">Web</span>
+                <span class="thumb-duration-badge hidden" id="res-duration">0:00</span>
+              </div>
+            </div>
+
+            <div class="result-info-col">
+              <h2 class="result-title" id="res-title">Título del video</h2>
+              <div class="result-meta" id="res-meta"></div>
+
+              <div class="playlist-hint hidden" id="playlist-hint-box">
+                <span>Este enlace pertenece a una lista de reproducción.</span>
+                <button type="button" class="link-inline-btn" id="analyze-playlist-btn">Analizar lista completa</button>
+              </div>
+
+              <div class="sf-split-controls">
+                <div class="sf-split-group">
+                  <button type="button" class="sf-download-main-btn" id="primary-download-btn">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true">
+                      <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                      <polyline points="7 10 12 15 17 10"></polyline>
+                      <line x1="12" y1="15" x2="12" y2="3"></line>
+                    </svg>
+                    <span>Descargar</span>
+                  </button>
+                  <select id="preset-select" class="sf-preset-select" aria-label="Seleccionar formato y calidad"></select>
+                </div>
+
+                <button type="button" class="sf-secondary-btn" id="toggle-more-formats-btn">
+                  Más formatos ▾
+                </button>
+                <button type="button" class="sf-secondary-btn hidden" id="toggle-subtitles-btn">
+                  Subtítulos / Transcripción ▾
+                </button>
+              </div>
+
+              <div class="active-task-box hidden" id="result-task-box">
+                <div class="task-row-top">
+                  <span class="task-stage" id="res-task-stage">Preparando...</span>
+                  <span class="task-pct" id="res-task-pct">0%</span>
+                </div>
+                <div class="progress-track">
+                  <div class="progress-fill" id="res-task-bar" style="width: 0%"></div>
+                </div>
+                <div class="task-row-bottom">
+                  <span class="task-stats" id="res-task-stats"></span>
+                  <div class="task-actions-inline" id="res-task-actions"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="more-formats-panel hidden" id="more-formats-panel">
+            <div class="panel-subheader">
+              <strong>Todos los formatos técnicos disponibles</strong>
+              <label class="checkbox-inline">
+                <input type="checkbox" id="merge-audio-checkbox" checked />
+                <span>Combinar automáticamente con mejor audio si el stream es solo video</span>
+              </label>
+            </div>
+            <div class="table-scroll">
+              <table class="formats-table">
+                <thead>
+                  <tr>
+                    <th>Formato</th>
+                    <th>Resolución</th>
+                    <th>FPS</th>
+                    <th>Códecs</th>
+                    <th>Tamaño</th>
+                    <th>Acción</th>
+                  </tr>
+                </thead>
+                <tbody id="raw-formats-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="subtitles-panel hidden" id="subtitles-panel">
+            <div class="panel-subheader">
+              <strong>Subtítulos y Transcripción</strong>
+              <div class="subtitle-controls">
+                <select id="inline-sub-lang" class="compact-select" aria-label="Idioma de subtítulos"></select>
+                <select id="inline-sub-format" class="compact-select" aria-label="Formato de subtítulos">
+                  <option value="txt">Texto limpio (.TXT)</option>
+                  <option value="srt">SubRip (.SRT)</option>
+                  <option value="vtt">WebVTT (.VTT)</option>
+                </select>
+                <button type="button" class="btn-small-green" id="inline-extract-sub-btn">Extraer</button>
+              </div>
+            </div>
+            <div class="subtitle-preview-wrap hidden" id="inline-sub-result">
+              <div class="subtitle-preview-actions">
+                <span id="inline-sub-status"></span>
+                <div>
+                  <button type="button" class="btn-small-outline" id="inline-copy-sub-btn">Copiar texto</button>
+                  <a href="#" class="btn-small-green" id="inline-download-sub-link" download>Descargar archivo</a>
+                </div>
+              </div>
+              <textarea id="inline-sub-text" class="subtitle-textarea" readonly rows="7"></textarea>
+            </div>
+          </div>
+        </div>
+
+        <!-- Playlist Result Card -->
+        <div class="result-card hidden" id="playlist-result-card">
+          <div class="playlist-header">
+            <div>
+              <span class="thumb-platform-badge static-badge" id="pl-platform">Lista</span>
+              <h2 class="result-title" id="pl-title">Lista de reproducción</h2>
+              <p class="result-meta" id="pl-meta"></p>
+            </div>
+          </div>
+          <div class="playlist-entries" id="playlist-entries-list"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Featured Platforms (4 Green-Tinted Crawlable Links) -->
+    <section class="services-section">
+      <div class="wrapper">
+        <nav class="important-services" aria-label="Plataformas principales">
+          <a href="/descargar-videos-facebook" class="service-card-featured">
+            <span class="svc-icon svc-fb" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="#ffffff"><path d="M15.12 5.32H17V2.14A26.11 26.11 0 0 0 14.26 2c-2.72 0-4.58 1.66-4.58 4.7v2.62H6.61v3.56h3.07V22h3.68v-9.12h3.06l.46-3.56h-3.52V7.05c0-1.05.29-1.73 1.76-1.73z"/></svg>
+            </span>
+            <span class="svc-label">facebook.com</span>
+          </a>
+
+          <a href="/descargar-videos-instagram" class="service-card-featured">
+            <span class="svc-icon svc-ig" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#ffffff" stroke-width="2">
+                <rect x="3" y="3" width="18" height="18" rx="5"></rect>
+                <circle cx="12" cy="12" r="4"></circle>
+                <circle cx="17.5" cy="6.5" r="1" fill="#ffffff" stroke="none"></circle>
+              </svg>
+            </span>
+            <span class="svc-label">instagram.com</span>
+          </a>
+
+          <a href="/descargar-videos-youtube" class="service-card-featured">
+            <span class="svc-icon svc-yt" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="#ff0000">
+                <path d="M22.54 6.42a2.78 2.78 0 0 0-1.94-2C18.88 4 12 4 12 4s-6.88 0-8.6.46a2.78 2.78 0 0 0-1.94 2A29 29 0 0 0 1 11.75a29 29 0 0 0 .46 5.33A2.78 2.78 0 0 0 3.4 19c1.72.46 8.6.46 8.6.46s6.88 0 8.6-.46a2.78 2.78 0 0 0 1.94-2 29 29 0 0 0 .46-5.25 29 29 0 0 0-.46-5.33z"/>
+                <polygon points="9.75 15.02 15.5 11.75 9.75 8.48 9.75 15.02" fill="#ffffff"/>
+              </svg>
+            </span>
+            <span class="svc-label">youtube.com</span>
+          </a>
+
+          <a href="/descargar-videos-tiktok" class="service-card-featured">
+            <span class="svc-icon svc-tt" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="#ffffff">
+                <path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-2.88 2.5 2.89 2.89 0 0 1-2.89-2.89 2.89 2.89 0 0 1 2.89-2.89c.28 0 .54.04.79.1v-3.5a6.37 6.37 0 0 0-.79-.05A6.34 6.34 0 0 0 3.15 15.2 6.34 6.34 0 0 0 9.49 21.5a6.34 6.34 0 0 0 6.34-6.34V8.76a8.18 8.18 0 0 0 4.76 1.52v-3.4a4.85 4.85 0 0 1-1-.19z"/>
+              </svg>
+            </span>
+            <span class="svc-label">tiktok.com</span>
+          </a>
+        </nav>
+
+        <!-- All Sites & Local Tools 4-Column Grid (Real SEO Spoke Links) -->
+        <h2 class="section-heading-center">Todos los sitios y herramientas locales</h2>
+
+        <div class="other-services" aria-label="Plataformas y convertidores disponibles">
+          {% for item in grid_items %}
+          <a href="{{ item.path }}" class="other-svc-item{% if page.path == item.path %} is-current{% endif %}">
+            <span class="mini-badge {{ item.badge_class }}">{{ item.badge_text }}</span>
+            <span>{{ item.short_label }}</span>
+          </a>
+          {% endfor %}
+        </div>
+      </div>
+    </section>
+
+    <!-- Active Tasks & Local Downloads Manager -->
+    <section class="downloads-section" id="downloads-section">
+      <div class="wrapper">
+        <div class="downloads-card">
+          <div class="downloads-card__header">
+            <div>
+              <h2>Mis Descargas y Conversiones Locales</h2>
+              <p class="downloads-path-hint">Carpeta: <code id="downloads-dir-path">downloads/</code></p>
+            </div>
+            <div class="downloads-header-actions">
+              <input type="search" id="downloads-search" class="downloads-search-input" placeholder="Buscar archivo..." aria-label="Buscar en descargas" />
+              <button type="button" class="btn-small-outline" id="refresh-downloads-btn">Actualizar</button>
+              <button type="button" class="btn-small-green" id="open-downloads-folder-btn">Abrir carpeta</button>
+              <button type="button" class="btn-small-outline" id="open-converter-inline-btn">Convertir archivo local</button>
+            </div>
+          </div>
+
+          <div id="active-tasks-list" class="active-tasks-list hidden"></div>
+
+          <div id="downloads-list" class="downloads-list">
+            <div class="downloads-empty">Aún no hay archivos descargados. Pega un enlace arriba para comenzar.</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    {% if contextual_offer or (adsense.enabled and adsense.slot_top) %}
+    <section class="monetization-section">
+      <div class="wrapper">
+        {% if adsense.enabled and adsense.slot_top %}
+        <div class="adsense-slot-wrap">
+          <ins class="adsbygoogle"
+               style="display:block"
+               data-ad-client="{{ adsense.client_id }}"
+               data-ad-slot="{{ adsense.slot_top }}"
+               data-ad-format="auto"
+               data-full-width-responsive="true"></ins>
+          <script>(adsbygoogle = window.adsbygoogle || []).push({});</script>
+        </div>
+        {% endif %}
+
+        {% if contextual_offer %}
+        <div class="affiliate-rec-card" id="affiliate-rec-card">
+          <div class="affiliate-rec-card__left">
+            <span class="affiliate-rec-label">Herramienta recomendada para creadores · {{ contextual_offer.badge }}</span>
+            <h3>{{ contextual_offer.headline }}</h3>
+            <p>{{ contextual_offer.description }}</p>
+          </div>
+          <div class="affiliate-rec-card__right">
+            <a
+              href="/go/{{ contextual_offer.slug }}?from={{ page.path | urlencode }}"
+              class="btn-small-green affiliate-cta-link"
+              target="_blank"
+              rel="sponsored noopener noreferrer"
+            >
+              {{ contextual_offer.cta_text }} →
+            </a>
+            <span class="affiliate-partner-note">Enlace afiliado · {{ contextual_offer.partner_name }}</span>
+          </div>
+        </div>
+        {% endif %}
+      </div>
+    </section>
+    {% endif %}
+
+    <!-- Page-Specific Editorial Section -->
+    <section class="editorial-section">
+      <div class="wrapper content-narrow">
+        <h2 class="section-heading-left">{{ page.editorial_heading }}</h2>
+        {% for para in page.editorial_paragraphs %}
+        <p>{{ para }}</p>
+        {% endfor %}
+      </div>
+    </section>
+
+    <!-- 4-Step Visual Guide -->
+    <section class="how-to-use-v2" id="guide-section">
+      <div class="wrapper">
+        <h2 class="section-heading-center guide-title">
+          ¿Cómo usar {{ site_name }} paso a paso?
+        </h2>
+        <ol class="guide-box">
+          {% for step_title, step_desc in page.steps %}
+          <li class="guide-step">
+            <div class="guide-step__text">
+              <span class="guide-num">{{ loop.index }}</span>
+              <div>
+                <h3>{{ step_title }}</h3>
+                <p>{{ step_desc }}</p>
+                {% if loop.last %}
+                <button type="button" class="install-helper-button" id="guide-open-folder-btn">Abrir carpeta de descargas</button>
+                {% endif %}
+              </div>
+            </div>
+            <div class="guide-step__visual" aria-hidden="true">
+              {% if loop.index == 1 %}
+              <div class="mock-bar"><span class="mock-url">{{ page.placeholder }}</span><span class="mock-btn">Descargar</span></div>
+              {% elif loop.index == 2 %}
+              <div class="mock-split"><span>Descargar</span><span class="mock-drop">MP4 1080p Full HD ▾</span></div>
+              {% elif loop.index == 3 %}
+              <div class="mock-pills"><span>MP4 4K</span><span>MP3 320k</span><span>SRT / TXT</span></div>
+              {% else %}
+              <div class="mock-done">✓ Guardado en <code>downloads/</code></div>
+              {% endif %}
+            </div>
+          </li>
+          {% endfor %}
+        </ol>
+      </div>
+    </section>
+
+    {% if related_pages %}
+    <!-- Related Internal Spoke Links -->
+    <section class="related-links-section">
+      <div class="wrapper content-narrow">
+        <h2 class="section-heading-center">Otras herramientas relacionadas</h2>
+        <div class="related-links-grid">
+          {% for rel in related_pages %}
+          <a href="{{ rel.path }}" class="related-link-card">
+            <strong>{{ rel.breadcrumb }}</strong>
+            <span>{{ rel.title }}</span>
+          </a>
+          {% endfor %}
+        </div>
+      </div>
+    </section>
+    {% endif %}
+
+    <!-- Quality & Browser Compatibility Split Blocks -->
+    <section class="feature-splits">
+      <div class="wrapper">
+        <div class="split-block">
+          <div class="split-block__text">
+            <h2>Descargador en Alta Definición: Desde SD hasta Ultra HD 4K</h2>
+            <p>
+              Combina automáticamente video y audio con FFmpeg para entregarte la máxima resolución disponible en cada plataforma: SD (360p/480p), HD (720p), Full HD (1080p), 2K y 4K Ultra HD en formato MP4 estándar, así como extracción limpia de audio y subtítulos.
+            </p>
+          </div>
+          <div class="split-block__graphic" aria-hidden="true">
+            <div class="badge-4k-card">
+              <span class="badge-4k-top">4K</span>
+              <span class="badge-4k-sub">FULL HD · 1080P · MP4</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Unique Page-Specific FAQ Accordion (Matches FAQPage JSON-LD 1:1) -->
+    <section class="faq-section">
+      <div class="wrapper content-narrow">
+        <h2 class="section-heading-center">Preguntas Frecuentes</h2>
+
+        <div class="sf_faq" id="faq-accordion">
+          {% for q, a in page.faqs %}
+          <div class="faq_item">
+            <button type="button" class="faq_item_title" aria-expanded="false">
+              <span>{{ q }}</span>
+              <span class="faq-chevron" aria-hidden="true">▾</span>
+            </button>
+            <div class="faq_item_body">
+              <p>{{ a }}</p>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Footer -->
+  <footer class="footer_v2">
+    <div class="wrapper footer-inner">
+      <div class="footer-brand-col">
+        <span class="brand-wordmark footer-logo">{{ site_name | lower }}</span>
+        <p class="footer-copy">{{ site_name }} · yt-dlp + FFmpeg</p>
+        <p class="footer-versions" id="footer-versions">100% Privado · Sin anuncios</p>
+      </div>
+
+      <div class="footer-links-grid">
+        <div>
+          <h4>Plataformas</h4>
+          <a href="/descargar-videos-youtube">YouTube Downloader</a>
+          <a href="/descargar-videos-facebook">Facebook Downloader</a>
+          <a href="/descargar-videos-instagram">Instagram Reels</a>
+          <a href="/descargar-videos-tiktok">TikTok Sin Marca de Agua</a>
+        </div>
+        <div>
+          <h4>Más Sitios</h4>
+          <a href="/descargar-videos-twitter-x">X / Twitter Videos</a>
+          <a href="/descargar-videos-reddit">Reddit Con Audio</a>
+          <a href="/descargar-videos-pinterest">Pinterest MP4</a>
+          <a href="/descargar-audio-soundcloud">SoundCloud MP3</a>
+        </div>
+        <div>
+          <h4>Herramientas</h4>
+          <a href="/convertir-mp4-a-mp3">Convertir MP4 a MP3</a>
+          <a href="/convertir-mp4-a-gif">Convertir MP4 a GIF</a>
+          <a href="/convertir-video-a-mp4">Convertir MOV / MKV a MP4</a>
+          <a href="/descargar-subtitulos-youtube">Subtítulos y Transcripción</a>
+          <a href="/panel">Panel de Control ({{ total_pages_count }} págs)</a>
+        </div>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Modal: Local FFmpeg Converter -->
+  <div class="modal-backdrop hidden" id="converter-modal" role="dialog" aria-modal="true" aria-labelledby="converter-modal-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="converter-modal-title">Convertidor Multimedia Local (FFmpeg)</h3>
+        <button type="button" class="modal-close-btn" data-close-modal="converter-modal" aria-label="Cerrar">×</button>
+      </div>
+      <form id="converter-form" class="modal-body">
+        <div class="drop-zone" id="converter-drop-zone">
+          <input type="file" id="converter-file-input" accept="video/*,audio/*,.mkv,.flv,.ts,.mov,.webm,.avi" hidden />
+          <p class="drop-zone__title" id="converter-file-label">Arrastra un archivo aquí o haz clic para seleccionar</p>
+          <span class="drop-zone__sub">MP4, MOV, MKV, WEBM, AVI, MP3, WAV, M4A (hasta 2 GB)</span>
+        </div>
+
+        <div class="modal-grid-2">
+          <label class="field-group">
+            <span>Formato de salida</span>
+            <select id="converter-target-format">
+              <option value="mp3">MP3 (Audio)</option>
+              <option value="mp4">MP4 (Video H.264)</option>
+              <option value="gif">GIF Animado</option>
+              <option value="webm">WEBM (VP9)</option>
+              <option value="m4a">M4A (Audio AAC)</option>
+              <option value="wav">WAV (Sin pérdida)</option>
+            </select>
+          </label>
+
+          <label class="field-group">
+            <span>Calidad / Velocidad</span>
+            <select id="converter-quality">
+              <option value="high">Alta calidad</option>
+              <option value="medium" selected>Equilibrada (Recomendado)</option>
+              <option value="fast">Rápida / Ligera</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="modal-grid-2" id="converter-trim-fields">
+          <label class="field-group">
+            <span>Inicio opcional (segundos)</span>
+            <input type="number" id="converter-start" min="0" step="0.1" placeholder="Ej. 0" />
+          </label>
+          <label class="field-group">
+            <span>Duración opcional (segundos)</span>
+            <input type="number" id="converter-duration" min="0.5" step="0.1" placeholder="Completo" />
+          </label>
+        </div>
+
+        <div class="modal-grid-2 hidden" id="converter-gif-fields">
+          <label class="field-group">
+            <span>FPS del GIF</span>
+            <input type="number" id="converter-gif-fps" min="5" max="30" value="12" />
+          </label>
+          <label class="field-group">
+            <span>Ancho (px)</span>
+            <input type="number" id="converter-gif-width" min="160" max="1280" step="20" value="480" />
+          </label>
+        </div>
+
+        <div class="active-task-box hidden" id="converter-progress-box">
+          <div class="task-row-top">
+            <span class="task-stage" id="conv-stage">Subiendo...</span>
+            <span class="task-pct" id="conv-pct">0%</span>
+          </div>
+          <div class="progress-track">
+            <div class="progress-fill" id="conv-bar" style="width: 0%"></div>
+          </div>
+          <div class="task-row-bottom">
+            <span class="task-stats" id="conv-stats"></span>
+            <div class="task-actions-inline" id="conv-actions"></div>
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn-small-outline" data-close-modal="converter-modal">Cerrar</button>
+          <button type="submit" class="btn-small-green" id="converter-submit-btn">Iniciar conversión</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Subtitles & Transcript Extractor -->
+  <div class="modal-backdrop hidden" id="subtitles-modal" role="dialog" aria-modal="true" aria-labelledby="subtitles-modal-title">
+    <div class="modal-card modal-card-wide">
+      <div class="modal-header">
+        <h3 id="subtitles-modal-title">Extractor de Subtítulos y Transcripción</h3>
+        <button type="button" class="modal-close-btn" data-close-modal="subtitles-modal" aria-label="Cerrar">×</button>
+      </div>
+      <div class="modal-body">
+        <div class="modal-inline-row">
+          <input type="url" id="modal-sub-url" class="text-input-clean" placeholder="Pegue el enlace de YouTube o video con subtítulos..." />
+          <button type="button" class="btn-small-green" id="modal-sub-detect-btn">Detectar idiomas</button>
+        </div>
+
+        <div class="modal-grid-2">
+          <label class="field-group">
+            <span>Idioma</span>
+            <select id="modal-sub-lang">
+              <option value="es">Español (es)</option>
+              <option value="en">Inglés (en)</option>
+            </select>
+          </label>
+          <label class="field-group">
+            <span>Formato</span>
+            <select id="modal-sub-format">
+              <option value="txt">Transcripción texto (.TXT)</option>
+              <option value="srt">Subtítulos (.SRT)</option>
+              <option value="vtt">Subtítulos (.VTT)</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="modal-actions-bar">
+          <button type="button" class="btn-small-green" id="modal-sub-extract-btn">Extraer subtítulos</button>
+          <button type="button" class="btn-small-outline hidden" id="modal-sub-copy-btn">Copiar texto</button>
+          <a href="#" class="btn-small-green hidden" id="modal-sub-download-link" download>Descargar archivo</a>
+        </div>
+
+        <div class="form-error-banner hidden" id="modal-sub-error"></div>
+        <textarea id="modal-sub-textarea" class="subtitle-textarea hidden" readonly rows="10"></textarea>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Inline Media Preview -->
+  <div class="modal-backdrop hidden" id="preview-modal" role="dialog" aria-modal="true" aria-labelledby="preview-modal-title">
+    <div class="modal-card modal-card-wide">
+      <div class="modal-header">
+        <h3 id="preview-modal-title">Vista previa</h3>
+        <button type="button" class="modal-close-btn" data-close-modal="preview-modal" aria-label="Cerrar">×</button>
+      </div>
+      <div class="modal-body preview-media-body" id="preview-media-container"></div>
+    </div>
+  </div>
+
+  <div class="toast-container" id="toast-container" aria-live="polite"></div>
+
+  <script src="/static/app.js?v=1.3.0"></script>
+</body>
+</html>

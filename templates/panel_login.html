@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Acceso a Mi panel — {{ site_name }}</title>
+  <meta name="robots" content="noindex, nofollow" />
+  <link rel="icon" type="image/svg+xml" href="/static/favicon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0b0d12;
+      --card: #141821;
+      --border: #242b38;
+      --text: #f3f6fc;
+      --muted: #98a2b3;
+      --lime: #7ed214;
+      --lime-hover: #8ee51d;
+      --danger-bg: rgba(239, 68, 68, 0.12);
+      --danger-border: rgba(239, 68, 68, 0.45);
+      --danger-text: #fca5a5;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      background: radial-gradient(circle at top, #18202c 0%, var(--bg) 60%);
+      color: var(--text);
+      font-family: "Inter", system-ui, -apple-system, sans-serif;
+    }
+    .login-card {
+      width: 100%;
+      max-width: 420px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 32px 28px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+    }
+    .login-brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 22px;
+    }
+    .login-logo {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      background: var(--lime);
+      color: #0b0d12;
+      font-weight: 800;
+      font-size: 20px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .login-brand strong {
+      display: block;
+      font-size: 17px;
+      letter-spacing: -0.01em;
+    }
+    .login-brand span {
+      font-size: 13px;
+      color: var(--muted);
+    }
+    h1 {
+      margin: 0 0 8px;
+      font-size: 20px;
+      font-weight: 700;
+    }
+    p.desc {
+      margin: 0 0 20px;
+      font-size: 14px;
+      line-height: 1.5;
+      color: var(--muted);
+    }
+    .alert-error {
+      margin-bottom: 16px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: var(--danger-bg);
+      border: 1px solid var(--danger-border);
+      color: var(--danger-text);
+      font-size: 13px;
+    }
+    label {
+      display: block;
+      font-size: 13px;
+      font-weight: 600;
+      margin-bottom: 8px;
+      color: #d0d7e3;
+    }
+    input[type="password"] {
+      width: 100%;
+      padding: 12px 14px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: #0d1017;
+      color: var(--text);
+      font-size: 14px;
+      outline: none;
+      margin-bottom: 16px;
+      transition: border-color 0.15s ease;
+    }
+    input[type="password"]:focus {
+      border-color: var(--lime);
+    }
+    button.btn-submit {
+      width: 100%;
+      padding: 12px 16px;
+      border: 0;
+      border-radius: 10px;
+      background: var(--lime);
+      color: #0b0d12;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 0.15s ease;
+    }
+    button.btn-submit:hover {
+      background: var(--lime-hover);
+    }
+    .back-link {
+      display: inline-block;
+      margin-top: 18px;
+      font-size: 13px;
+      color: var(--muted);
+      text-decoration: none;
+    }
+    .back-link:hover {
+      color: var(--text);
+    }
+  </style>
+</head>
+<body>
+  <main class="login-card">
+    <div class="login-brand">
+      <span class="login-logo">P</span>
+      <div>
+        <strong>Mi panel</strong>
+        <span>{{ site_name }} {{ site_badge }}</span>
+      </div>
+    </div>
+
+    <h1>Acceso privado</h1>
+    <p class="desc">Introduce tu <code>ADMIN_TOKEN</code> para administrar visitas, Fábrica SEO, ingresos y configuración.</p>
+
+    {% if error %}
+    <div class="alert-error" role="alert">{{ error }}</div>
+    {% endif %}
+
+    <form method="post" action="/panel/login">
+      <label for="admin-token-input">Token de administrador</label>
+      <input
+        id="admin-token-input"
+        name="token"
+        type="password"
+        autocomplete="current-password"
+        placeholder="Pega tu ADMIN_TOKEN"
+        required
+        autofocus
+      />
+      <button type="submit" class="btn-submit">Entrar a Mi panel</button>
+    </form>
+
+    <a href="/" class="back-link">← Volver a la web pública</a>
+  </main>
+</body>
+</html>
