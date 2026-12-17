@@ -328,8 +328,8 @@ async def web_manifest() -> JSONResponse:
         "description": "Descarga videos públicos y convierte formatos multimedia en español.",
         "start_url": "/",
         "display": "standalone",
-        "background_color": "#f9f9f9",
-        "theme_color": "#7ed214",
+        "background_color": "#090b10",
+        "theme_color": "#ff5a36",
         "lang": "es",
         "icons": [
             {

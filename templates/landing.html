@@ -6,12 +6,12 @@
   <title>{{ page.title }}</title>
   <meta name="description" content="{{ page.description }}" />
   <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1" />
-  <meta name="theme-color" content="#7ed214" />
+  <meta name="theme-color" content="#090b10" />
 
   <link rel="canonical" href="{{ canonical_url }}" />
   <link rel="alternate" hreflang="es" href="{{ canonical_url }}" />
   <link rel="alternate" hreflang="x-default" href="{{ canonical_url }}" />
-  <link rel="icon" type="image/svg+xml" href="/static/favicon.svg" />
+  <link rel="icon" type="image/svg+xml" href="/static/favicon.svg?v=2.0.0" />
   <link rel="manifest" href="/manifest.webmanifest" />
 
   <!-- Open Graph / Social -->
@@ -34,8 +34,8 @@
 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Oswald:wght@400;500&family=Roboto:wght@400;500;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/static/styles.css?v=1.4.0" />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/styles.css?v=2.0.0" />
 
   {% if gsc_verification_code %}
   <meta name="google-site-verification" content="{{ gsc_verification_code }}" />
@@ -62,7 +62,12 @@
   <header class="header_v2">
     <div class="wrapper header__inner">
       <a href="/" class="brand-logo" title="{{ site_name }} — Inicio">
-        <span class="brand-wordmark">{{ site_name | lower }}</span>
+        <svg class="brand-mark" width="32" height="32" viewBox="0 0 64 64" aria-hidden="true">
+          <rect x="2" y="2" width="60" height="60" rx="16" fill="#171c28" stroke="#ff5a36" stroke-opacity="0.5" stroke-width="2.5" />
+          <path d="M23 17.5 C23 15.6 25.1 14.5 26.7 15.5 L47.2 28.8 C48.7 29.8 48.7 32 47.2 33 L26.7 46.3 C25.1 47.3 23 46.2 23 44.3 Z" fill="#ff6b35" />
+          <rect x="21" y="49" width="22" height="3.6" rx="1.8" fill="#22d3ee" />
+        </svg>
+        <span class="brand-wordmark">{{ site_name }}</span>
         <span class="brand-badge">{{ site_badge }}</span>
       </a>
 
@@ -93,9 +98,9 @@
     <!-- Hero Block -->
     <section class="main-block_v2">
       <div class="wrapper hero-container">
-        <!-- Glossy 3D downward lime arrow emblem -->
-        <div class="hero-emblem" aria-hidden="true">
-          <img src="/static/hero-emblem.png?v=1.4.0" alt="" class="hero-emblem-img" width="84" height="84" loading="eager" decoding="async" />
+        <div class="local-engine-status" id="engine-status-pill">
+          <span class="status-dot"></span>
+          <span id="engine-status-text">Verificando motor (yt-dlp + FFmpeg)...</span>
         </div>
 
         {% if page.platform %}
@@ -184,11 +189,6 @@
           <span class="watch-muted">Mira la guía rápida</span>
           <span class="dot-sep">·</span>
           <button type="button" class="text-action-btn" id="open-folder-hero-btn">Abrir carpeta local</button>
-        </div>
-
-        <div class="local-engine-status" id="engine-status-pill">
-          <span class="status-dot"></span>
-          <span id="engine-status-text">Verificando motor (yt-dlp + FFmpeg)...</span>
         </div>
       </div>
     </section>
@@ -522,7 +522,7 @@
             </p>
           </div>
           <div class="split-block__graphic" aria-hidden="true">
-            <img src="/static/feature-4k.png?v=1.4.0" alt="Descarga videos en 4K Ultra HD, Full HD 1080p, MP4 y MP3" class="feature-4k-img" width="380" height="247" loading="lazy" decoding="async" />
+            <img src="/static/feature-4k.png?v=2.0.0" alt="Descarga videos en 4K Ultra HD, Full HD 1080p, MP4 y MP3" class="feature-4k-img" width="380" height="247" loading="lazy" decoding="async" />
           </div>
         </div>
       </div>
@@ -554,7 +554,7 @@
   <footer class="footer_v2">
     <div class="wrapper footer-inner">
       <div class="footer-brand-col">
-        <span class="brand-wordmark footer-logo">{{ site_name | lower }}</span>
+        <span class="brand-wordmark footer-logo">{{ site_name }}</span>
         <p class="footer-copy">{{ site_name }} · yt-dlp + FFmpeg</p>
         <p class="footer-versions" id="footer-versions">100% Privado · Sin anuncios</p>
       </div>

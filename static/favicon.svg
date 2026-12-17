@@ -1,16 +1,15 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
   <defs>
-    <linearGradient id="pcBg" x1="8" y1="4" x2="56" y2="60" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#9BE32B" />
-      <stop offset="55%" stop-color="#7ED214" />
-      <stop offset="100%" stop-color="#52A305" />
+    <linearGradient id="pcDarkBg" x1="4" y1="4" x2="60" y2="60" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#171C28" />
+      <stop offset="100%" stop-color="#090B10" />
     </linearGradient>
-    <linearGradient id="pcGloss" x1="32" y1="2" x2="32" y2="30" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.38" />
-      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0" />
+    <linearGradient id="pcCoral" x1="16" y1="14" x2="48" y2="50" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FF5A36" />
+      <stop offset="100%" stop-color="#FF8A2B" />
     </linearGradient>
   </defs>
-  <rect width="64" height="64" rx="16" fill="url(#pcBg)" />
-  <rect x="2" y="2" width="60" height="30" rx="14" fill="url(#pcGloss)" />
-  <path d="M26 14 H38 V33 H47 L32 49 L17 33 H26 Z" fill="#FFFFFF" />
+  <rect x="2" y="2" width="60" height="60" rx="16" fill="url(#pcDarkBg)" stroke="#FF5A36" stroke-opacity="0.45" stroke-width="2" />
+  <path d="M23 17.5 C23 15.6 25.1 14.5 26.7 15.5 L47.2 28.8 C48.7 29.8 48.7 32 47.2 33 L26.7 46.3 C25.1 47.3 23 46.2 23 44.3 Z" fill="url(#pcCoral)" />
+  <rect x="21" y="49" width="22" height="3.6" rx="1.8" fill="#22D3EE" />
 </svg>
