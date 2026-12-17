@@ -170,13 +170,22 @@ class SaveLocalTests(unittest.TestCase):
                     self.assertTrue(fname.endswith(f".{target}"))
                     created_files.append(fname)
 
-                    out_path = DOWNLOADS_DIR / fname
-                    self.assertTrue(out_path.is_file())
-                    self.assertGreater(out_path.stat().st_size, 0)
+                    ls_res = self.client.get("/api/downloads")
+                    self.assertEqual(ls_res.status_code, 200)
+                    listed = {item["filename"]: item for item in ls_res.json()["files"]}
+                    self.assertIn(fname, listed)
+                    self.assertGreater(listed[fname]["size"], 0)
 
                     dl_res = self.client.get(f"/api/downloads/{fname}")
                     self.assertEqual(dl_res.status_code, 200)
                     self.assertGreater(len(dl_res.content), 0)
+
+                    with TestClient(app) as other_client:
+                        self.assertEqual(other_client.get(f"/api/downloads/{fname}").status_code, 404)
+                        self.assertEqual(other_client.delete(f"/api/downloads/{fname}").status_code, 404)
+                        self.assertEqual(other_client.get(f"/api/tasks/{task_id}").status_code, 404)
+                        other_names = [f["filename"] for f in other_client.get("/api/downloads").json()["files"]]
+                        self.assertNotIn(fname, other_names)
             finally:
                 for fname in created_files:
                     self.client.delete(f"/api/downloads/{fname}")
@@ -221,11 +230,30 @@ class SaveLocalTests(unittest.TestCase):
             self.assertIn("Organization", types)
             self.assertIn("WebSite", types)
             self.assertIn("WebApplication", types)
+            self.assertIn("HowTo", types)
             self.assertIn("FAQPage", types)
             if path != "/":
                 self.assertIn("BreadcrumbList", types)
             else:
                 self.assertNotIn("BreadcrumbList", types)
+
+    def test_legal_pages_and_security_headers(self) -> None:
+        home = self.client.get("/")
+        self.assertEqual(home.headers.get("x-frame-options"), "SAMEORIGIN")
+        self.assertIn("geolocation=()", home.headers.get("permissions-policy", ""))
+        self.assertIn("Comparativa rápida de formatos", home.text)
+
+        for path in ("/privacidad", "/terminos", "/dmca", "/contacto"):
+            res = self.client.get(path)
+            self.assertEqual(res.status_code, 200, f"Legal page failed: {path}")
+            self.assertIn('<link rel="canonical"', res.text)
+            self.assertIn("BreadcrumbList", res.text)
+            for forbidden in ("yt-dlp", "ffmpeg", "motor local", "cuadro verde"):
+                self.assertNotIn(forbidden, res.text.lower())
+
+        sm = self.client.get("/sitemap.xml")
+        for path in ("/privacidad", "/terminos", "/dmca", "/contacto"):
+            self.assertIn(f"https://puroclip.com{path}", sm.text)
 
     def test_robots_sitemap_manifest_and_assets(self) -> None:
         home = self.client.get("/")

@@ -123,9 +123,12 @@ def run_convert_task(
     gif_width: int = 480,
     start_time: float | None = None,
     duration: float | None = None,
+    output_dir: Path | None = None,
 ) -> None:
-    """Execute FFmpeg conversion in background and stream percentage updates."""
+    """Execute background media conversion and stream percentage updates."""
     work_dir = input_path.parent
+    target_dir = output_dir or DOWNLOADS_DIR
+    target_dir.mkdir(parents=True, exist_ok=True)
     fmt = target_format.lower().strip()
     qual = quality.lower().strip() if quality.lower().strip() in ALLOWED_QUALITIES else "medium"
 
@@ -135,12 +138,12 @@ def run_convert_task(
 
         ffmpeg_path = get_ffmpeg_path()
         if not ffmpeg_path:
-            raise RuntimeError("FFmpeg no se encuentra instalado en el sistema.")
+            raise RuntimeError("El servicio de conversión no está disponible en este momento.")
 
         manager.update_task(
             task_id,
             status="running",
-            stage=f"Convirtiendo a {fmt.upper()} con FFmpeg...",
+            stage=f"Convirtiendo a {fmt.upper()}...",
             percent=2.0,
         )
 
@@ -213,10 +216,9 @@ def run_convert_task(
             return
 
         if return_code != 0 or not tmp_out.is_file():
-            err_detail = (stderr_output or "").strip().splitlines()[-1:] or ["FFmpeg devolvió un error."]
-            raise RuntimeError(f"Error al convertir con FFmpeg: {err_detail[0][:220]}")
+            raise RuntimeError("No se pudo completar la conversión de este archivo. Verifica que no esté dañado.")
 
-        dest = unique_destination_path(DOWNLOADS_DIR, safe_stem, f".{fmt}")
+        dest = unique_destination_path(target_dir, safe_stem, f".{fmt}")
         shutil.move(str(tmp_out), str(dest))
         final_size = dest.stat().st_size if dest.exists() else None
 

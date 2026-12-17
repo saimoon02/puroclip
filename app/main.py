@@ -3,12 +3,17 @@
 from __future__ import annotations
 
 import asyncio
+import json
 import mimetypes
 import os
+import re
 import secrets
 import shutil
 import subprocess
+import threading
+import time
 import uuid
+from collections import deque
 from contextlib import asynccontextmanager
 from datetime import datetime
 from pathlib import Path
@@ -39,11 +44,13 @@ from app.analytics_db import (
 from app.config import (
     ALLOWED_CONVERT_EXTENSIONS,
     DOWNLOADS_DIR,
+    MAX_CONCURRENT_JOBS,
     MAX_CONVERT_UPLOAD_BYTES,
     MAX_THUMBNAIL_BYTES,
     STATIC_DIR,
     TEMPLATES_DIR,
     TMP_DIR,
+    cleanup_expired_downloads,
     cleanup_stale_tmp,
     get_tool_versions,
 )
@@ -80,13 +87,33 @@ from app.seo_factory import (
 from app.task_manager import task_manager
 
 
+async def _periodic_cleanup_loop() -> None:
+    while True:
+        try:
+            await asyncio.sleep(900)
+            await asyncio.to_thread(cleanup_expired_downloads)
+        except asyncio.CancelledError:
+            break
+        except Exception:
+            pass
+
+
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     cleanup_stale_tmp()
+    cleanup_expired_downloads()
     init_db()
     seed_initial_factory_wave()
     task_manager.set_loop(asyncio.get_running_loop())
-    yield
+    cleanup_task = asyncio.create_task(_periodic_cleanup_loop())
+    try:
+        yield
+    finally:
+        cleanup_task.cancel()
+        try:
+            await cleanup_task
+        except asyncio.CancelledError:
+            pass
 
 
 app = FastAPI(title=SITE_NAME, version="1.2.0", lifespan=lifespan)
@@ -103,13 +130,83 @@ async def add_seo_and_security_headers(request: Request, call_next):
     elif path.startswith("/static/"):
         response.headers.setdefault("Cache-Control", "public, max-age=86400")
     response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
+    response.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
     response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    if _is_https_request(request):
+        response.headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
     return response
+
+
+_SID_RE = re.compile(r"^[a-f0-9]{32}$")
+_RATE_LOCK = threading.Lock()
+_RATE_BUCKETS: dict[tuple[str, str], deque[float]] = {}
 
 
 def _is_https_request(request: Request) -> bool:
     proto = (request.headers.get("x-forwarded-proto") or "").split(",")[0].strip().lower()
     return request.url.scheme == "https" or proto == "https"
+
+
+def _client_ip(request: Request) -> str:
+    xff = (request.headers.get("x-forwarded-for") or "").split(",")[0].strip()
+    if xff:
+        return xff[:64]
+    return request.client.host if request.client else "unknown"
+
+
+def _check_rate_limit(request: Request, bucket: str, limit: int, window_seconds: float = 60.0) -> None:
+    ip = _client_ip(request)
+    now = time.monotonic()
+    cutoff = now - window_seconds
+    key = (ip, bucket)
+    with _RATE_LOCK:
+        dq = _RATE_BUCKETS.get(key)
+        if dq is None:
+            dq = deque()
+            _RATE_BUCKETS[key] = dq
+        while dq and dq[0] < cutoff:
+            dq.popleft()
+        if len(dq) >= limit:
+            raise HTTPException(
+                status_code=429,
+                detail="Has realizado demasiadas solicitudes seguidas. Espera unos segundos e intenta de nuevo.",
+            )
+        dq.append(now)
+
+
+def _check_concurrency_limit() -> None:
+    if task_manager.active_count() >= MAX_CONCURRENT_JOBS:
+        raise HTTPException(
+            status_code=429,
+            detail="Hay demasiadas tareas en curso ahora mismo. Espera unos segundos e intenta de nuevo.",
+        )
+
+
+def _get_or_create_sid(request: Request) -> tuple[str, bool]:
+    raw = (request.cookies.get("puroclip_sid") or "").strip().lower()
+    if _SID_RE.match(raw):
+        return raw, False
+    return secrets.token_hex(16), True
+
+
+def _attach_sid_cookie(response: Response, request: Request, sid: str) -> None:
+    response.set_cookie(
+        key="puroclip_sid",
+        value=sid,
+        httponly=True,
+        samesite="lax",
+        secure=_is_https_request(request),
+        max_age=60 * 60 * 24 * 7,
+        path="/",
+    )
+
+
+def _session_downloads_dir(sid: str) -> Path:
+    safe_sid = sid if _SID_RE.match(sid) else secrets.token_hex(16)
+    session_dir = DOWNLOADS_DIR / f"s_{safe_sid}"
+    session_dir.mkdir(parents=True, exist_ok=True)
+    return session_dir
 
 
 def _is_admin_authenticated(request: Request) -> bool:
@@ -311,6 +408,15 @@ async def sitemap_xml(request: Request) -> Response:
             f"    <priority>{page.get('priority', '0.8')}</priority>\n"
             "  </url>"
         )
+    for legal_path in ("/privacidad", "/terminos", "/dmca", "/contacto"):
+        url_entries.append(
+            "  <url>\n"
+            f"    <loc>{xml_escape(f'{origin}{legal_path}')}</loc>\n"
+            f"    <lastmod>{LASTMOD_DATE}</lastmod>\n"
+            "    <changefreq>monthly</changefreq>\n"
+            "    <priority>0.4</priority>\n"
+            "  </url>"
+        )
     xml_body = (
         '<?xml version="1.0" encoding="UTF-8"?>\n'
         '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
@@ -353,7 +459,8 @@ async def api_health() -> dict[str, Any]:
 
 
 @app.post("/api/analyze")
-async def api_analyze(payload: AnalyzeRequest) -> dict[str, Any]:
+async def api_analyze(request: Request, payload: AnalyzeRequest) -> dict[str, Any]:
+    _check_rate_limit(request, "analyze", limit=40)
     try:
         validate_external_url(payload.url)
     except ValueError as exc:
@@ -410,7 +517,15 @@ async def api_thumbnail(url: str = Query(..., min_length=8, max_length=2048)) ->
 
 
 @app.post("/api/download", status_code=202)
-async def api_download(payload: DownloadRequest, background_tasks: BackgroundTasks) -> JSONResponse:
+async def api_download(
+    request: Request,
+    payload: DownloadRequest,
+    background_tasks: BackgroundTasks,
+) -> JSONResponse:
+    _check_rate_limit(request, "download", limit=15)
+    _check_concurrency_limit()
+    sid, created_sid = _get_or_create_sid(request)
+    session_dir = _session_downloads_dir(sid)
     try:
         safe_url = validate_external_url(payload.url)
     except ValueError as exc:
@@ -423,6 +538,7 @@ async def api_download(payload: DownloadRequest, background_tasks: BackgroundTas
         title=payload.title_hint or "Video de Internet",
         url=safe_url,
         preset_label=preset_label,
+        owner_sid=sid,
     )
 
     background_tasks.add_task(
@@ -434,13 +550,20 @@ async def api_download(payload: DownloadRequest, background_tasks: BackgroundTas
         payload.format_id,
         payload.include_audio,
         payload.title_hint,
+        session_dir,
     )
 
-    return JSONResponse(status_code=202, content=record.to_dict())
+    resp = JSONResponse(status_code=202, content=record.to_dict())
+    if created_sid:
+        _attach_sid_cookie(resp, request, sid)
+    return resp
 
 
 @app.post("/api/subtitles")
-async def api_subtitles(payload: SubtitleRequest) -> dict[str, Any]:
+async def api_subtitles(request: Request, payload: SubtitleRequest) -> JSONResponse:
+    _check_rate_limit(request, "subtitles", limit=20)
+    sid, created_sid = _get_or_create_sid(request)
+    session_dir = _session_downloads_dir(sid)
     try:
         safe_url = validate_external_url(payload.url)
     except ValueError as exc:
@@ -453,9 +576,13 @@ async def api_subtitles(payload: SubtitleRequest) -> dict[str, Any]:
             payload.lang,
             payload.auto,
             payload.format,
+            session_dir,
         )
         record_tool_event("subtitles", "/", "YouTube", f"{payload.lang}:{payload.format}")
-        return result
+        resp = JSONResponse(status_code=200, content=result)
+        if created_sid:
+            _attach_sid_cookie(resp, request, sid)
+        return resp
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except Exception as exc:
@@ -465,6 +592,7 @@ async def api_subtitles(payload: SubtitleRequest) -> dict[str, Any]:
 
 @app.post("/api/convert", status_code=202)
 async def api_convert(
+    request: Request,
     background_tasks: BackgroundTasks,
     file: UploadFile = File(...),
     target_format: str = Form("mp3"),
@@ -474,6 +602,11 @@ async def api_convert(
     start_time: float | None = Form(None),
     duration: float | None = Form(None),
 ) -> JSONResponse:
+    _check_rate_limit(request, "convert", limit=15)
+    _check_concurrency_limit()
+    sid, created_sid = _get_or_create_sid(request)
+    session_dir = _session_downloads_dir(sid)
+
     fmt = target_format.lower().strip()
     if fmt not in ALLOWED_TARGET_FORMATS:
         raise HTTPException(status_code=400, detail="Formato de salida no soportado.")
@@ -529,6 +662,7 @@ async def api_convert(
         title=f"{safe_title} → {fmt.upper()}",
         url="",
         preset_label=f"Convertir a {fmt.upper()}",
+        owner_sid=sid,
     )
 
     background_tasks.add_task(
@@ -543,27 +677,40 @@ async def api_convert(
         gif_width,
         start_time,
         duration,
+        session_dir,
     )
 
-    return JSONResponse(status_code=202, content=record.to_dict())
+    resp = JSONResponse(status_code=202, content=record.to_dict())
+    if created_sid:
+        _attach_sid_cookie(resp, request, sid)
+    return resp
 
 
 @app.get("/api/tasks")
-async def api_list_tasks() -> dict[str, Any]:
-    return {"tasks": task_manager.list_tasks()}
+async def api_list_tasks(request: Request) -> JSONResponse:
+    sid, created_sid = _get_or_create_sid(request)
+    resp = JSONResponse(content={"tasks": task_manager.list_tasks(owner_sid=sid)})
+    if created_sid:
+        _attach_sid_cookie(resp, request, sid)
+    return resp
 
 
 @app.get("/api/tasks/{task_id}")
-async def api_get_task(task_id: str) -> dict[str, Any]:
-    task = task_manager.get_task(task_id)
+async def api_get_task(request: Request, task_id: str) -> JSONResponse:
+    sid, created_sid = _get_or_create_sid(request)
+    task = task_manager.get_task(task_id, owner_sid=sid)
     if task is None:
         raise HTTPException(status_code=404, detail="Tarea no encontrada.")
-    return task
+    resp = JSONResponse(content=task)
+    if created_sid:
+        _attach_sid_cookie(resp, request, sid)
+    return resp
 
 
 @app.get("/api/tasks/{task_id}/events")
-async def api_task_events(task_id: str) -> StreamingResponse:
-    if task_manager.get_task(task_id) is None:
+async def api_task_events(request: Request, task_id: str) -> StreamingResponse:
+    sid, _ = _get_or_create_sid(request)
+    if task_manager.get_task(task_id, owner_sid=sid) is None:
         raise HTTPException(status_code=404, detail="Tarea no encontrada.")
     return StreamingResponse(
         task_manager.subscribe(task_id),
@@ -577,18 +724,24 @@ async def api_task_events(task_id: str) -> StreamingResponse:
 
 
 @app.post("/api/tasks/{task_id}/cancel")
-async def api_cancel_task(task_id: str) -> dict[str, Any]:
-    task = task_manager.cancel_task(task_id)
+async def api_cancel_task(request: Request, task_id: str) -> JSONResponse:
+    sid, created_sid = _get_or_create_sid(request)
+    task = task_manager.cancel_task(task_id, owner_sid=sid)
     if task is None:
         raise HTTPException(status_code=404, detail="Tarea no encontrada.")
-    return task
+    resp = JSONResponse(content=task)
+    if created_sid:
+        _attach_sid_cookie(resp, request, sid)
+    return resp
 
 
 @app.get("/api/downloads")
-async def api_list_downloads() -> dict[str, Any]:
+async def api_list_downloads(request: Request) -> JSONResponse:
+    sid, created_sid = _get_or_create_sid(request)
+    session_dir = _session_downloads_dir(sid)
     items: list[dict[str, Any]] = []
-    if DOWNLOADS_DIR.exists():
-        files = [p for p in DOWNLOADS_DIR.iterdir() if p.is_file()]
+    if session_dir.exists():
+        files = [p for p in session_dir.iterdir() if p.is_file()]
         files.sort(key=lambda p: p.stat().st_mtime, reverse=True)
         for p in files:
             stat = p.stat()
@@ -607,13 +760,18 @@ async def api_list_downloads() -> dict[str, Any]:
                     "preview_url": f"/api/downloads/{encoded_name}?inline=1",
                 }
             )
-    return {"files": items, "downloads_dir": str(DOWNLOADS_DIR)}
+    resp = JSONResponse(content={"files": items})
+    if created_sid:
+        _attach_sid_cookie(resp, request, sid)
+    return resp
 
 
 @app.get("/api/downloads/{filename}")
-async def api_get_download(filename: str, inline: int = Query(0)) -> FileResponse:
+async def api_get_download(request: Request, filename: str, inline: int = Query(0)) -> FileResponse:
+    sid, _ = _get_or_create_sid(request)
+    session_dir = _session_downloads_dir(sid)
     try:
-        target = resolve_safe_download_path(filename, DOWNLOADS_DIR)
+        target = resolve_safe_download_path(filename, session_dir)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except FileNotFoundError as exc:
@@ -629,9 +787,11 @@ async def api_get_download(filename: str, inline: int = Query(0)) -> FileRespons
 
 
 @app.delete("/api/downloads/{filename}")
-async def api_delete_download(filename: str) -> dict[str, Any]:
+async def api_delete_download(request: Request, filename: str) -> dict[str, Any]:
+    sid, _ = _get_or_create_sid(request)
+    session_dir = _session_downloads_dir(sid)
     try:
-        target = resolve_safe_download_path(filename, DOWNLOADS_DIR)
+        target = resolve_safe_download_path(filename, session_dir)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except FileNotFoundError as exc:
@@ -748,6 +908,125 @@ async def api_admin_indexnow_ping(request: Request) -> dict[str, Any]:
 
 
 app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
+
+
+_LEGAL_PAGES: dict[str, dict[str, Any]] = {
+    "/privacidad": {
+        "path": "/privacidad",
+        "breadcrumb": "Política de Privacidad",
+        "title": f"Política de Privacidad — {SITE_NAME}",
+        "description": f"Información sobre privacidad, cookies técnicas de sesión y eliminación automática de archivos temporales en {SITE_NAME}.",
+        "h1": "Política de Privacidad",
+        "updated": LASTMOD_DATE,
+        "sections": [
+            ("1. Datos que tratamos", f"{SITE_NAME} no requiere crear cuentas, contraseñas ni perfiles personales para analizar enlaces públicos o convertir archivos multimedia."),
+            ("2. Cookie técnica de sesión", "Asignamos únicamente una cookie técnica aleatoria (puroclip_sid) con el fin exclusivo de aislar tus descargas y conversiones de las de otros visitantes."),
+            ("3. Eliminación automática de archivos", "Todos los archivos temporales procesados en el servidor se eliminan automáticamente después de un plazo máximo de 2 horas (o al borrarlos manualmente desde Mis Descargas)."),
+            ("4. Métricas y enlaces externos", "Podemos registrar conteos agregados de páginas visitadas y clics hacia herramientas externas recomendadas. Nunca vendemos ni cedemos datos personales a terceros."),
+        ],
+    },
+    "/terminos": {
+        "path": "/terminos",
+        "breadcrumb": "Términos de Uso",
+        "title": f"Términos y Condiciones de Uso — {SITE_NAME}",
+        "description": f"Condiciones de uso responsable de {SITE_NAME} para contenido público sin protección DRM y respeto a los derechos de autor.",
+        "h1": "Términos y Condiciones de Uso",
+        "updated": LASTMOD_DATE,
+        "sections": [
+            ("1. Uso exclusivo para contenido público", f"{SITE_NAME} está diseñado exclusivamente para analizar y convertir videos o audios de acceso público sin restricciones de sesión ni cifrado DRM."),
+            ("2. Responsabilidad sobre derechos de autor", "Cada usuario es responsable de contar con la autorización correspondiente o de que su uso se limite a material libre de derechos, propio o amparado por la legislación aplicable."),
+            ("3. Prohibición de abuso", "Queda prohibido el uso automatizado masivo (scraping o sobrecarga de solicitudes), la elusión de medidas técnicas de protección o el uso ilícito del servicio."),
+            ("4. Disponibilidad del servicio", "La herramienta se ofrece tal cual y sin garantía de disponibilidad continua frente a bloqueos o cambios en plataformas externas."),
+        ],
+    },
+    "/dmca": {
+        "path": "/dmca",
+        "breadcrumb": "DMCA y Derechos de Autor",
+        "title": f"Política DMCA y Derechos de Autor — {SITE_NAME}",
+        "description": f"Cómo funciona el procesamiento temporal sin almacenamiento permanente de terceros en {SITE_NAME} y el canal de solicitudes DMCA.",
+        "h1": "Política DMCA y Derechos de Autor",
+        "updated": LASTMOD_DATE,
+        "sections": [
+            ("1. No alojamos bibliotecas de terceros", f"{SITE_NAME} no indexa, almacena ni distribuye catálogos de videos o música de terceros. Únicamente procesa enlaces públicos bajo demanda de forma efímera y aislada por sesión."),
+            ("2. Respeto a protecciones técnicas", "El servicio no elude DRM, contenido privado, muros de pago ni cuentas protegidas por inicio de sesión."),
+            ("3. Solicitudes de retirada o bloqueo", "Si eres titular de derechos y deseas solicitar el bloqueo de un dominio o ruta específica, envíanos la URL exacta, identificación de la obra protegida y tus datos de contacto a través de la página de Contacto."),
+        ],
+    },
+    "/contacto": {
+        "path": "/contacto",
+        "breadcrumb": "Contacto",
+        "title": f"Contacto y Soporte — {SITE_NAME}",
+        "description": f"Canales de contacto para soporte técnico, sugerencias, reportes de errores y consultas legales o DMCA en {SITE_NAME}.",
+        "h1": "Contacto y Soporte",
+        "updated": LASTMOD_DATE,
+        "sections": [
+            ("1. Soporte técnico y sugerencias", "Si detectas un enlace público que falla al analizarse o un error al convertir un formato, indícanos la URL pública exacta y el formato elegido para revisarlo."),
+            ("2. Avisos legales y DMCA", "Las solicitudes de propiedad intelectual, privacidad o bloqueo de URLs se revisan de forma prioritaria. Incluye la URL concreta y una breve acreditación de titularidad."),
+            ("3. Canal directo", "Correo administrativo de soporte y cumplimiento: soporte@aigenio.tech"),
+        ],
+    },
+}
+
+
+def _render_legal_page(request: Request, page: dict[str, Any]) -> HTMLResponse:
+    origin = resolve_site_origin(request)
+    canonical_url = f"{origin}{page['path']}"
+    legal_ld = json.dumps(
+        {
+            "@context": "https://schema.org",
+            "@graph": [
+                {
+                    "@type": "WebPage",
+                    "@id": canonical_url,
+                    "url": canonical_url,
+                    "name": page["title"],
+                    "description": page["description"],
+                    "inLanguage": "es",
+                },
+                {
+                    "@type": "BreadcrumbList",
+                    "@id": f"{canonical_url}#breadcrumb",
+                    "itemListElement": [
+                        {"@type": "ListItem", "position": 1, "name": "Inicio", "item": f"{origin}/"},
+                        {"@type": "ListItem", "position": 2, "name": page["breadcrumb"], "item": canonical_url},
+                    ],
+                },
+            ],
+        },
+        ensure_ascii=False,
+    ).replace("</", "<\\/")
+    return templates.TemplateResponse(
+        request=request,
+        name="legal.html",
+        context={
+            "site_name": SITE_NAME,
+            "site_badge": SITE_BADGE,
+            "origin": origin,
+            "canonical_url": canonical_url,
+            "page": page,
+            "json_ld": legal_ld,
+        },
+    )
+
+
+@app.get("/privacidad", include_in_schema=False)
+async def legal_privacidad(request: Request) -> HTMLResponse:
+    return _render_legal_page(request, _LEGAL_PAGES["/privacidad"])
+
+
+@app.get("/terminos", include_in_schema=False)
+async def legal_terminos(request: Request) -> HTMLResponse:
+    return _render_legal_page(request, _LEGAL_PAGES["/terminos"])
+
+
+@app.get("/dmca", include_in_schema=False)
+async def legal_dmca(request: Request) -> HTMLResponse:
+    return _render_legal_page(request, _LEGAL_PAGES["/dmca"])
+
+
+@app.get("/contacto", include_in_schema=False)
+async def legal_contacto(request: Request) -> HTMLResponse:
+    return _render_legal_page(request, _LEGAL_PAGES["/contacto"])
 
 
 @app.get("/{full_path:path}", include_in_schema=False)

@@ -33,6 +33,7 @@ class TaskRecord:
     error: str | None = None
     created_at: float = field(default_factory=time.time)
     updated_at: float = field(default_factory=time.time)
+    owner_sid: str = field(default="", repr=False)
 
     # Internal synchronization state (excluded from JSON serialization)
     cancel_event: threading.Event = field(default_factory=threading.Event, repr=False)
@@ -82,6 +83,7 @@ class TaskManager:
         title: str,
         url: str = "",
         preset_label: str = "",
+        owner_sid: str = "",
     ) -> TaskRecord:
         """Create and store a new TaskRecord."""
         task_id = uuid.uuid4().hex[:12]
@@ -91,6 +93,7 @@ class TaskManager:
             title=title or "Archivo multimedia",
             url=url,
             preset_label=preset_label,
+            owner_sid=owner_sid,
         )
         with self._lock:
             self._tasks[task_id] = record
@@ -139,12 +142,14 @@ class TaskManager:
             record = self._tasks.get(task_id)
             return record.cancel_event.is_set() if record else True
 
-    def cancel_task(self, task_id: str) -> dict[str, Any] | None:
+    def cancel_task(self, task_id: str, owner_sid: str | None = None) -> dict[str, Any] | None:
         """Signal cancellation for a running task and terminate any attached subprocess."""
         proc: subprocess.Popen[str] | None = None
         with self._lock:
             record = self._tasks.get(task_id)
             if record is None:
+                return None
+            if owner_sid is not None and record.owner_sid != owner_sid:
                 return None
             if record.status in TERMINAL_STATUSES:
                 return record.to_dict()
@@ -165,16 +170,24 @@ class TaskManager:
         self._notify_queues(queues, snapshot)
         return snapshot
 
-    def get_task(self, task_id: str) -> dict[str, Any] | None:
+    def get_task(self, task_id: str, owner_sid: str | None = None) -> dict[str, Any] | None:
         """Return serialized snapshot of a task or None."""
         with self._lock:
             record = self._tasks.get(task_id)
-            return record.to_dict() if record else None
+            if record is None:
+                return None
+            if owner_sid is not None and record.owner_sid != owner_sid:
+                return None
+            return record.to_dict()
 
-    def list_tasks(self) -> list[dict[str, Any]]:
-        """Return all tracked tasks sorted newest first."""
+    def list_tasks(self, owner_sid: str | None = None) -> list[dict[str, Any]]:
+        """Return tracked tasks sorted newest first, optionally filtered by owner session."""
         with self._lock:
-            records = sorted(self._tasks.values(), key=lambda r: r.created_at, reverse=True)
+            records = [
+                r
+                for r in sorted(self._tasks.values(), key=lambda rec: rec.created_at, reverse=True)
+                if owner_sid is None or r.owner_sid == owner_sid
+            ]
             return [r.to_dict() for r in records]
 
     def active_count(self) -> int:

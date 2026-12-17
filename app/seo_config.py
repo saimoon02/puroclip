@@ -928,6 +928,27 @@ def build_json_ld(page: dict[str, Any], origin: str, site_name: str) -> str:
             }
         )
 
+    steps = page.get("steps") or []
+    if steps:
+        graph.append(
+            {
+                "@type": "HowTo",
+                "@id": f"{canonical_url}#howto",
+                "name": f"Cómo usar {site_name}: {page['breadcrumb']}",
+                "description": page["description"],
+                "inLanguage": "es",
+                "step": [
+                    {
+                        "@type": "HowToStep",
+                        "position": idx,
+                        "name": step_title,
+                        "text": step_desc,
+                    }
+                    for idx, (step_title, step_desc) in enumerate(steps, start=1)
+                ],
+            }
+        )
+
     faqs = page.get("faqs") or []
     if faqs:
         graph.append(

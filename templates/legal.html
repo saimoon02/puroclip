@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{{ page.title }}</title>
+  <meta name="description" content="{{ page.description }}" />
+  <meta name="robots" content="index, follow" />
+  <meta name="theme-color" content="#090b10" />
+
+  <link rel="canonical" href="{{ canonical_url }}" />
+  <link rel="alternate" hreflang="es" href="{{ canonical_url }}" />
+  <link rel="icon" type="image/svg+xml" href="/static/favicon.svg?v=2.0.0" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+
+  <meta property="og:type" content="website" />
+  <meta property="og:locale" content="es_ES" />
+  <meta property="og:site_name" content="{{ site_name }}" />
+  <meta property="og:title" content="{{ page.title }}" />
+  <meta property="og:description" content="{{ page.description }}" />
+  <meta property="og:url" content="{{ canonical_url }}" />
+  <meta property="og:image" content="{{ origin }}/static/og-cover.png" />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/styles.css?v=2.2.0" />
+
+  <script type="application/ld+json">{{ json_ld | safe }}</script>
+</head>
+<body>
+  <header class="header_v2">
+    <div class="wrapper header__inner">
+      <a href="/" class="brand-logo" title="{{ site_name }} — Inicio">
+        <svg class="brand-mark" width="32" height="32" viewBox="0 0 64 64" aria-hidden="true">
+          <rect x="2" y="2" width="60" height="60" rx="16" fill="#171c28" stroke="#ff5a36" stroke-opacity="0.5" stroke-width="2.5" />
+          <path d="M23 17.5 C23 15.6 25.1 14.5 26.7 15.5 L47.2 28.8 C48.7 29.8 48.7 32 47.2 33 L26.7 46.3 C25.1 47.3 23 46.2 23 44.3 Z" fill="#ff6b35" />
+          <rect x="21" y="49" width="22" height="3.6" rx="1.8" fill="#22d3ee" />
+        </svg>
+        <span class="brand-wordmark">{{ site_name }}</span>
+        <span class="brand-badge">{{ site_badge }}</span>
+      </a>
+
+      <nav class="nav-top-2" aria-label="Navegación principal">
+        <a href="/descargar-videos-youtube" class="nav-top-2__item">YouTube</a>
+        <a href="/descargar-videos-facebook" class="nav-top-2__item">Facebook</a>
+        <a href="/descargar-videos-instagram" class="nav-top-2__item">Instagram</a>
+        <a href="/descargar-videos-tiktok" class="nav-top-2__item">TikTok</a>
+        <a href="/convertir-mp4-a-mp3" class="nav-top-2__item">Convertidor</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <div class="wrapper">
+      <nav class="breadcrumb-nav" aria-label="Ruta de navegación">
+        <a href="/">Inicio</a>
+        <span class="breadcrumb-sep" aria-hidden="true">›</span>
+        <span aria-current="page">{{ page.breadcrumb }}</span>
+      </nav>
+    </div>
+
+    <section class="legal-section">
+      <div class="wrapper content-narrow">
+        <div class="legal-card">
+          <h1>{{ page.h1 }}</h1>
+          <p class="legal-updated">Última actualización: {{ page.updated }}</p>
+
+          {% for heading, body in page.sections %}
+          <article class="legal-block">
+            <h2>{{ heading }}</h2>
+            <p>{{ body }}</p>
+          </article>
+          {% endfor %}
+
+          <div class="legal-actions">
+            <a href="/" class="btn-small-green">Volver al descargador</a>
+            <a href="/privacidad" class="btn-small-outline">Privacidad</a>
+            <a href="/terminos" class="btn-small-outline">Términos</a>
+            <a href="/dmca" class="btn-small-outline">DMCA</a>
+            <a href="/contacto" class="btn-small-outline">Contacto</a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer_v2">
+    <div class="wrapper footer-inner">
+      <div class="footer-brand-col">
+        <span class="brand-wordmark footer-logo">{{ site_name }}</span>
+        <p class="footer-copy">{{ site_name }} · Descargador y Convertidor Online</p>
+        <p class="footer-versions">Rápido · Gratuito · Sin registros</p>
+      </div>
+
+      <div class="footer-links-grid">
+        <div>
+          <h4>Plataformas</h4>
+          <a href="/descargar-videos-youtube">YouTube Downloader</a>
+          <a href="/descargar-videos-facebook">Facebook Downloader</a>
+          <a href="/descargar-videos-instagram">Instagram Reels</a>
+          <a href="/descargar-videos-tiktok">TikTok Sin Marca de Agua</a>
+        </div>
+        <div>
+          <h4>Más Sitios</h4>
+          <a href="/descargar-videos-twitter-x">X / Twitter Videos</a>
+          <a href="/descargar-videos-reddit">Reddit Con Audio</a>
+          <a href="/descargar-videos-pinterest">Pinterest MP4</a>
+          <a href="/descargar-audio-soundcloud">SoundCloud MP3</a>
+        </div>
+        <div>
+          <h4>Herramientas</h4>
+          <a href="/convertir-mp4-a-mp3">Convertir MP4 a MP3</a>
+          <a href="/convertir-mp4-a-gif">Convertir MP4 a GIF</a>
+          <a href="/convertir-video-a-mp4">Convertir MOV / MKV a MP4</a>
+          <a href="/descargar-subtitulos-youtube">Subtítulos y Transcripción</a>
+        </div>
+        <div>
+          <h4>Legal</h4>
+          <a href="/privacidad">Política de Privacidad</a>
+          <a href="/terminos">Términos de Uso</a>
+          <a href="/dmca">DMCA y Derechos de Autor</a>
+          <a href="/contacto">Contacto</a>
+        </div>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>

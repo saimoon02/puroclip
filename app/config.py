@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import os
 import shutil
+import time
 from pathlib import Path
 from typing import Any
 
@@ -36,6 +38,8 @@ ALLOWED_CONVERT_EXTENSIONS: set[str] = {
 
 MAX_CONVERT_UPLOAD_BYTES: int = 2 * 1024 * 1024 * 1024  # 2 GB
 MAX_THUMBNAIL_BYTES: int = 5 * 1024 * 1024  # 5 MB
+DOWNLOAD_TTL_SECONDS: int = max(300, int(os.environ.get("DOWNLOAD_TTL_SECONDS", "7200")))
+MAX_CONCURRENT_JOBS: int = max(1, int(os.environ.get("MAX_CONCURRENT_JOBS", "4")))
 
 _EXTRACTORS_COUNT: int | None = None
 
@@ -58,6 +62,37 @@ def cleanup_stale_tmp() -> None:
                 item.unlink(missing_ok=True)
         except OSError:
             pass
+
+
+def cleanup_expired_downloads(ttl_seconds: int = DOWNLOAD_TTL_SECONDS) -> int:
+    """Delete session download files and empty session dirs older than `ttl_seconds`."""
+    ensure_directories()
+    cutoff = time.time() - max(60, ttl_seconds)
+    removed = 0
+    for entry in list(DOWNLOADS_DIR.iterdir()):
+        if entry.name == "_tmp":
+            continue
+        try:
+            if entry.is_file():
+                if entry.stat().st_mtime < cutoff:
+                    entry.unlink(missing_ok=True)
+                    removed += 1
+            elif entry.is_dir():
+                for child in list(entry.iterdir()):
+                    try:
+                        if child.is_file() and child.stat().st_mtime < cutoff:
+                            child.unlink(missing_ok=True)
+                            removed += 1
+                    except OSError:
+                        pass
+                try:
+                    if not any(entry.iterdir()) and entry.stat().st_mtime < cutoff:
+                        entry.rmdir()
+                except OSError:
+                    pass
+        except OSError:
+            pass
+    return removed
 
 
 def get_ffmpeg_path() -> str | None:

@@ -1566,6 +1566,86 @@ body {
   display: block;
 }
 
+/* Formats Comparison Table & Legal Pages */
+.comparison-section {
+  padding: 6px 0 34px;
+}
+
+.comparison-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: 16px;
+  overflow: hidden;
+  box-shadow: var(--shadow-soft);
+}
+
+.comparison-scroll {
+  max-height: none;
+  border: none;
+  border-radius: 0;
+}
+
+.comparison-table th {
+  position: static;
+  padding: 13px 16px;
+}
+
+.comparison-table td {
+  padding: 12px 16px;
+}
+
+.legal-section {
+  padding: 24px 0 64px;
+}
+
+.legal-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: 18px;
+  padding: 32px;
+  box-shadow: var(--shadow-card);
+}
+
+.legal-card h1 {
+  font-family: "Space Grotesk", "Plus Jakarta Sans", sans-serif;
+  margin: 0 0 6px;
+  font-size: 28px;
+  color: var(--text-heading);
+}
+
+.legal-updated {
+  margin: 0 0 24px;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.legal-block {
+  padding: 16px 0;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.legal-block h2 {
+  font-family: "Space Grotesk", "Plus Jakarta Sans", sans-serif;
+  margin: 0 0 8px;
+  font-size: 18px;
+  color: var(--text-heading);
+}
+
+.legal-block p {
+  margin: 0;
+  color: var(--text-body);
+  font-size: 14.5px;
+}
+
+.legal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 24px;
+  padding-top: 20px;
+  border-top: 1px solid var(--border-subtle);
+}
+
 /* FAQ Accordion */
 .faq-section {
   padding: 14px 0 54px;
@@ -1656,7 +1736,7 @@ body {
 
 .footer-links-grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   gap: 20px;
 }
 

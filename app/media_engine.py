@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import html
+import os
 import re
 import shutil
 import subprocess
@@ -106,6 +107,12 @@ def translate_ytdlp_error(exc: Exception) -> tuple[int, str]:
 
     if "drm" in low or "widevine" in low or "fairplay" in low:
         return (422, "Este contenido está protegido con DRM y no se puede descargar.")
+
+    if "confirm you're not a bot" in low or "not a bot" in low or "sign in to confirm" in low:
+        return (
+            422,
+            "Esta plataforma limitó temporalmente la solicitud desde el servidor. Prueba otro enlace público o usa el convertidor integrado.",
+        )
 
     if any(
         tok in low
@@ -386,18 +393,27 @@ def _proxy_thumbnail_url(raw_url: str | None) -> str | None:
     return f"/api/thumbnail?url={quote(raw_url, safe='')}"
 
 
+def _apply_optional_proxy(opts: dict[str, Any]) -> dict[str, Any]:
+    proxy_url = (os.environ.get("YTDLP_PROXY") or "").strip()
+    if proxy_url:
+        opts["proxy"] = proxy_url
+    return opts
+
+
 def analyze_url(url: str, allow_playlist: bool = False) -> dict[str, Any]:
     """Inspect a public video or playlist URL using yt-dlp without downloading."""
     safe_url = validate_external_url(url)
 
-    ydl_opts: dict[str, Any] = {
-        "quiet": True,
-        "no_warnings": True,
-        "skip_download": True,
-        "noplaylist": not allow_playlist,
-        "extract_flat": "in_playlist" if allow_playlist else False,
-        "socket_timeout": 20,
-    }
+    ydl_opts: dict[str, Any] = _apply_optional_proxy(
+        {
+            "quiet": True,
+            "no_warnings": True,
+            "skip_download": True,
+            "noplaylist": not allow_playlist,
+            "extract_flat": "in_playlist" if allow_playlist else False,
+            "socket_timeout": 20,
+        }
+    )
 
     with yt_dlp.YoutubeDL(ydl_opts) as ydl:
         info = ydl.extract_info(safe_url, download=False)
@@ -497,17 +513,19 @@ def build_ydl_download_options(
     """Construct validated yt-dlp options for the requested preset or format_id."""
     ffmpeg_path = get_ffmpeg_path()
 
-    opts: dict[str, Any] = {
-        "quiet": True,
-        "no_warnings": True,
-        "noplaylist": True,
-        "windowsfilenames": True,
-        "outtmpl": str(work_dir / f"{stem}.%(ext)s"),
-        "progress_hooks": [progress_hook],
-        "postprocessor_hooks": [postprocessor_hook],
-        "socket_timeout": 30,
-        "retries": 3,
-    }
+    opts: dict[str, Any] = _apply_optional_proxy(
+        {
+            "quiet": True,
+            "no_warnings": True,
+            "noplaylist": True,
+            "windowsfilenames": True,
+            "outtmpl": str(work_dir / f"{stem}.%(ext)s"),
+            "progress_hooks": [progress_hook],
+            "postprocessor_hooks": [postprocessor_hook],
+            "socket_timeout": 30,
+            "retries": 3,
+        }
+    )
     if ffmpeg_path:
         opts["ffmpeg_location"] = ffmpeg_path
 
@@ -591,8 +609,11 @@ def run_download_task(
     format_id: str | None,
     include_audio: bool,
     title_hint: str | None,
+    output_dir: Path | None = None,
 ) -> None:
     """Worker entry point to download and finalize a media file via yt-dlp."""
+    target_dir = output_dir or DOWNLOADS_DIR
+    target_dir.mkdir(parents=True, exist_ok=True)
     work_dir = TMP_DIR / task_id
     work_dir.mkdir(parents=True, exist_ok=True)
     hinted_paths: list[Path] = []
@@ -640,7 +661,7 @@ def run_download_task(
             manager.update_task(
                 task_id,
                 status="processing",
-                stage="Combinando audio y video con FFmpeg...",
+                stage="Procesando y combinando audio y video...",
                 percent=97.0,
                 speed=None,
                 eta=None,
@@ -686,9 +707,9 @@ def run_download_task(
 
         produced = _find_produced_media_file(work_dir, hinted_paths)
         if produced is None:
-            raise RuntimeError("yt-dlp finalizó sin generar un archivo de salida.")
+            raise RuntimeError("El procesamiento finalizó sin generar un archivo de salida.")
 
-        dest = unique_destination_path(DOWNLOADS_DIR, safe_stem, produced.suffix or ".mp4")
+        dest = unique_destination_path(target_dir, safe_stem, produced.suffix or ".mp4")
         shutil.move(str(produced), str(dest))
 
         final_size = dest.stat().st_size if dest.exists() else None
@@ -782,9 +803,12 @@ def extract_subtitle_content(
     lang: str,
     auto: bool = False,
     fmt: str = "txt",
+    output_dir: Path | None = None,
 ) -> dict[str, Any]:
-    """Download subtitle track via yt-dlp, save requested format to downloads/, and return preview."""
+    """Download subtitle track via yt-dlp, save requested format to output_dir, and return preview."""
     safe_url = validate_external_url(url)
+    target_dir = output_dir or DOWNLOADS_DIR
+    target_dir.mkdir(parents=True, exist_ok=True)
     clean_lang = re.sub(r"[^A-Za-z0-9_-]", "", lang)[:20]
     if not clean_lang:
         raise ValueError("Idioma de subtítulo no válido.")
@@ -797,18 +821,20 @@ def extract_subtitle_content(
     work_dir.mkdir(parents=True, exist_ok=True)
 
     try:
-        ydl_opts: dict[str, Any] = {
-            "quiet": True,
-            "no_warnings": True,
-            "skip_download": True,
-            "noplaylist": True,
-            "writesubtitles": not auto,
-            "writeautomaticsub": auto,
-            "subtitleslangs": [clean_lang],
-            "subtitlesformat": "vtt/srt/best",
-            "outtmpl": str(work_dir / "subs.%(ext)s"),
-            "socket_timeout": 20,
-        }
+        ydl_opts: dict[str, Any] = _apply_optional_proxy(
+            {
+                "quiet": True,
+                "no_warnings": True,
+                "skip_download": True,
+                "noplaylist": True,
+                "writesubtitles": not auto,
+                "writeautomaticsub": auto,
+                "subtitleslangs": [clean_lang],
+                "subtitlesformat": "vtt/srt/best",
+                "outtmpl": str(work_dir / "subs.%(ext)s"),
+                "socket_timeout": 20,
+            }
+        )
         with yt_dlp.YoutubeDL(ydl_opts) as ydl:
             info = ydl.extract_info(safe_url, download=True)
 
@@ -826,7 +852,7 @@ def extract_subtitle_content(
 
         title_stem = sanitize_filename(str((info or {}).get("title") or "subtitulos"))
         dest_stem = f"{title_stem} [{clean_lang}]"
-        dest_path = unique_destination_path(DOWNLOADS_DIR, dest_stem, f".{fmt_clean}")
+        dest_path = unique_destination_path(target_dir, dest_stem, f".{fmt_clean}")
 
         if fmt_clean == "txt":
             dest_path.write_text(plain_text, encoding="utf-8")
