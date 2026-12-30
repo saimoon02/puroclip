@@ -350,6 +350,37 @@
               </div>
             </div>
 
+            <div class="card-head" style="margin-top: 12px; padding-top: 14px; border-top: 1px solid var(--border-dark);">
+              <h2>Protección de acceso (Geo, VPN y Anti-Adblock)</h2>
+              <span class="badge-muted">Seguro para Googlebot</span>
+            </div>
+
+            <label class="dark-check">
+              <input type="checkbox" id="cfg-block-us" />
+              <span>Bloquear descargas/conversiones desde Estados Unidos y países bloqueados</span>
+            </label>
+
+            <div class="form-grid-2">
+              <label class="dark-field">
+                <span>Países bloqueados (ISO 2 letras)</span>
+                <input type="text" id="cfg-blocked-countries" class="dark-input" placeholder="US" />
+              </label>
+              <label class="dark-field">
+                <span>API Key opcional de proxycheck.io</span>
+                <input type="password" id="cfg-proxycheck-key" class="dark-input" placeholder="Opcional (1,000/día gratis)" autocomplete="off" />
+              </label>
+            </div>
+
+            <label class="dark-check">
+              <input type="checkbox" id="cfg-block-vpn" />
+              <span>Bloquear conexiones con VPN, Proxy o Tor (caché 24 h en SQLite)</span>
+            </label>
+
+            <label class="dark-check">
+              <input type="checkbox" id="cfg-anti-adblock" />
+              <span>Activar aviso Anti-Adblock al pulsar Descargar o Convertir</span>
+            </label>
+
             <button type="submit" class="btn-orange">Guardar configuración</button>
           </form>
 
@@ -366,6 +397,6 @@
   </div>
 
   <div class="panel-toast-container" id="panel-toast-container"></div>
-  <script src="/static/panel.js?v=1.0.0"></script>
+  <script src="/static/panel.js?v=2.3.0"></script>
 </body>
 </html>

@@ -28,6 +28,7 @@ from pydantic import BaseModel, Field
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.gzip import GZipMiddleware
 
+from app.access_guard import enforce_tool_access_policy
 from app.analytics_db import (
     delete_factory_page,
     get_analytics_summary,
@@ -460,6 +461,7 @@ async def api_health() -> dict[str, Any]:
 
 @app.post("/api/analyze")
 async def api_analyze(request: Request, payload: AnalyzeRequest) -> dict[str, Any]:
+    await enforce_tool_access_policy(request)
     _check_rate_limit(request, "analyze", limit=40)
     try:
         validate_external_url(payload.url)
@@ -522,6 +524,7 @@ async def api_download(
     payload: DownloadRequest,
     background_tasks: BackgroundTasks,
 ) -> JSONResponse:
+    await enforce_tool_access_policy(request)
     _check_rate_limit(request, "download", limit=15)
     _check_concurrency_limit()
     sid, created_sid = _get_or_create_sid(request)
@@ -561,6 +564,7 @@ async def api_download(
 
 @app.post("/api/subtitles")
 async def api_subtitles(request: Request, payload: SubtitleRequest) -> JSONResponse:
+    await enforce_tool_access_policy(request)
     _check_rate_limit(request, "subtitles", limit=20)
     sid, created_sid = _get_or_create_sid(request)
     session_dir = _session_downloads_dir(sid)
@@ -602,6 +606,7 @@ async def api_convert(
     start_time: float | None = Form(None),
     duration: float | None = Form(None),
 ) -> JSONResponse:
+    await enforce_tool_access_policy(request)
     _check_rate_limit(request, "convert", limit=15)
     _check_concurrency_limit()
     sid, created_sid = _get_or_create_sid(request)

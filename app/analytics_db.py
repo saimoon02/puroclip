@@ -7,6 +7,7 @@ import re
 import secrets
 import sqlite3
 import threading
+import time
 from datetime import datetime, timedelta, timezone
 from typing import Any
 from urllib.parse import urlparse
@@ -21,6 +22,8 @@ _GA4_RE = re.compile(r"^G-[A-Z0-9]{6,20}$")
 _ADSENSE_CLIENT_RE = re.compile(r"^ca-pub-\d{10,20}$")
 _ADSENSE_SLOT_RE = re.compile(r"^\d{5,20}$")
 _GSC_CODE_RE = re.compile(r"^[A-Za-z0-9_=-]{8,128}$")
+_COUNTRIES_RE = re.compile(r"^[A-Z]{2}(,[A-Z]{2})*$")
+_PROXYCHECK_KEY_RE = re.compile(r"^[A-Za-z0-9_-]{0,128}$")
 
 _DEFAULT_OFFERS: list[dict[str, Any]] = [
     {
@@ -184,6 +187,14 @@ def init_db() -> None:
                     key TEXT PRIMARY KEY,
                     value TEXT NOT NULL
                 );
+
+                CREATE TABLE IF NOT EXISTS ip_reputation_cache (
+                    ip TEXT PRIMARY KEY,
+                    country TEXT NOT NULL DEFAULT '',
+                    is_vpn INTEGER NOT NULL DEFAULT 0,
+                    provider TEXT NOT NULL DEFAULT '',
+                    checked_at INTEGER NOT NULL
+                );
                 """
             )
 
@@ -200,6 +211,11 @@ def init_db() -> None:
                 "ga4_measurement_id": "",
                 "gsc_verification_code": "",
                 "indexnow_key": secrets.token_hex(16),
+                "block_us_enabled": "true",
+                "blocked_countries": "US",
+                "block_vpn_enabled": "true",
+                "proxycheck_api_key": "",
+                "anti_adblock_enabled": "true",
             }
             for k, v in defaults.items():
                 conn.execute(
@@ -248,6 +264,50 @@ def get_settings() -> dict[str, str]:
             conn.close()
 
 
+def get_cached_ip_reputation(ip: str, ttl_seconds: int = 86400) -> dict[str, Any] | None:
+    """Return cached IP geo/VPN classification if fresh, else None."""
+    now = int(time.time())
+    with _DB_LOCK:
+        conn = _connect()
+        try:
+            row = conn.execute(
+                "SELECT country, is_vpn, provider, checked_at FROM ip_reputation_cache WHERE ip = ?",
+                (ip,),
+            ).fetchone()
+            if row is None or (now - int(row["checked_at"])) > ttl_seconds:
+                return None
+            return {
+                "country": str(row["country"] or ""),
+                "is_vpn": bool(row["is_vpn"]),
+                "provider": str(row["provider"] or ""),
+            }
+        finally:
+            conn.close()
+
+
+def set_cached_ip_reputation(ip: str, country: str, is_vpn: bool, provider: str = "") -> None:
+    """Cache an IP geo/VPN lookup result in SQLite."""
+    now = int(time.time())
+    with _DB_LOCK:
+        conn = _connect()
+        try:
+            conn.execute(
+                """
+                INSERT INTO ip_reputation_cache (ip, country, is_vpn, provider, checked_at)
+                VALUES (?, ?, ?, ?, ?)
+                ON CONFLICT(ip) DO UPDATE SET
+                    country = excluded.country,
+                    is_vpn = excluded.is_vpn,
+                    provider = excluded.provider,
+                    checked_at = excluded.checked_at
+                """,
+                (ip[:64], country.upper()[:8], 1 if is_vpn else 0, provider[:120], now),
+            )
+            conn.commit()
+        finally:
+            conn.close()
+
+
 def validate_and_update_settings(updates: dict[str, Any]) -> dict[str, str]:
     """Validate monetization/analytics IDs strictly and persist settings."""
     cleaned: dict[str, str] = {}
@@ -257,6 +317,24 @@ def validate_and_update_settings(updates: dict[str, Any]) -> dict[str, str]:
 
     if "affiliates_enabled" in updates:
         cleaned["affiliates_enabled"] = "true" if str(updates["affiliates_enabled"]).lower() in {"true", "1", "yes"} else "false"
+
+    for bool_key in ("block_us_enabled", "block_vpn_enabled", "anti_adblock_enabled"):
+        if bool_key in updates:
+            cleaned[bool_key] = "true" if str(updates[bool_key]).lower() in {"true", "1", "yes"} else "false"
+
+    if "blocked_countries" in updates:
+        raw_c = str(updates["blocked_countries"] or "").upper()
+        parts = [p.strip() for p in raw_c.split(",") if p.strip()]
+        normalized = ",".join(dict.fromkeys(parts))
+        if normalized and not _COUNTRIES_RE.match(normalized):
+            raise ValueError("Los países bloqueados deben ser códigos ISO de 2 letras separados por coma (ej. US o US,GB).")
+        cleaned["blocked_countries"] = normalized
+
+    if "proxycheck_api_key" in updates:
+        val = str(updates["proxycheck_api_key"] or "").strip()
+        if not _PROXYCHECK_KEY_RE.match(val):
+            raise ValueError("La API Key de proxycheck.io contiene caracteres inválidos.")
+        cleaned["proxycheck_api_key"] = val
 
     if "adsense_client_id" in updates:
         val = str(updates["adsense_client_id"] or "").strip()

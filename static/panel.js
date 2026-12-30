@@ -294,6 +294,11 @@
     $("cfg-target-usd").value = s.target_daily_usd || "179.0";
     $("cfg-ctr").value = s.affiliate_ctr_pct || "1.0";
     $("cfg-epc").value = s.affiliate_epc_usd || "0.10";
+    $("cfg-block-us").checked = s.block_us_enabled !== "false";
+    $("cfg-blocked-countries").value = s.blocked_countries || "US";
+    $("cfg-block-vpn").checked = s.block_vpn_enabled !== "false";
+    $("cfg-proxycheck-key").value = s.proxycheck_api_key || "";
+    $("cfg-anti-adblock").checked = s.anti_adblock_enabled !== "false";
 
     const key = s.indexnow_key || "";
     $("cfg-indexnow-key").textContent = key;
@@ -431,6 +436,11 @@
           target_daily_usd: $("cfg-target-usd").value,
           affiliate_ctr_pct: $("cfg-ctr").value,
           affiliate_epc_usd: $("cfg-epc").value,
+          block_us_enabled: $("cfg-block-us").checked,
+          blocked_countries: $("cfg-blocked-countries").value.trim(),
+          block_vpn_enabled: $("cfg-block-vpn").checked,
+          proxycheck_api_key: $("cfg-proxycheck-key").value.trim(),
+          anti_adblock_enabled: $("cfg-anti-adblock").checked,
         }),
       });
       const data = await res.json();

@@ -418,6 +418,89 @@ class SaveLocalTests(unittest.TestCase):
                 after_logout_api = auth_client.get("/api/admin/overview")
                 self.assertEqual(after_logout_api.status_code, 401)
 
+    def test_geo_block_vpn_guard_and_settings_roundtrip(self) -> None:
+        from unittest.mock import AsyncMock
+
+        # 1. HTML SEO pages MUST remain indexable even from US IPs (Googlebot safety)
+        us_home = self.client.get("/", headers={"CF-IPCountry": "US"})
+        self.assertEqual(us_home.status_code, 200)
+        self.assertIn('data-anti-adblock="1"', us_home.text)
+        self.assertIn('id="adblock-modal"', us_home.text)
+
+        # 2. Tool endpoints block US (451) and Tor (403)
+        us_api = self.client.post(
+            "/api/analyze",
+            json={"url": "https://example.com/video.mp4"},
+            headers={"CF-IPCountry": "US"},
+        )
+        self.assertEqual(us_api.status_code, 451)
+        self.assertIn("región", us_api.json()["detail"])
+
+        tor_api = self.client.post(
+            "/api/analyze",
+            json={"url": "https://example.com/video.mp4"},
+            headers={"CF-IPCountry": "T1"},
+        )
+        self.assertEqual(tor_api.status_code, 403)
+        self.assertIn("VPN", tor_api.json()["detail"])
+
+        # 3. Public VPN IP triggers proxycheck once and hits SQLite cache on 2nd call
+        from app.analytics_db import _connect
+
+        test_vpn_ip = "8.8.4.4"
+        with _connect() as conn:
+            conn.execute("DELETE FROM ip_reputation_cache WHERE ip = ?", (test_vpn_ip,))
+            conn.commit()
+
+        mock_check = AsyncMock(return_value={"country": "DE", "is_vpn": True, "provider": "TestVPN"})
+        try:
+            with patch("app.access_guard._query_proxycheck", mock_check):
+                vpn_1 = self.client.post(
+                    "/api/analyze",
+                    json={"url": "https://example.com/video.mp4"},
+                    headers={"CF-Connecting-IP": test_vpn_ip},
+                )
+                vpn_2 = self.client.post(
+                    "/api/analyze",
+                    json={"url": "https://example.com/video.mp4"},
+                    headers={"CF-Connecting-IP": test_vpn_ip},
+                )
+            self.assertEqual(vpn_1.status_code, 403)
+            self.assertEqual(vpn_2.status_code, 403)
+            self.assertEqual(mock_check.await_count, 1)
+        finally:
+            with _connect() as conn:
+                conn.execute("DELETE FROM ip_reputation_cache WHERE ip = ?", (test_vpn_ip,))
+                conn.commit()
+
+        # 4. Settings validation & toggle roundtrip
+        bad_c = self.client.post("/api/admin/settings", json={"blocked_countries": "USA123"})
+        self.assertEqual(bad_c.status_code, 400)
+
+        try:
+            ok = self.client.post(
+                "/api/admin/settings",
+                json={
+                    "block_us_enabled": False,
+                    "block_vpn_enabled": False,
+                    "anti_adblock_enabled": False,
+                    "blocked_countries": "US,CA",
+                },
+            )
+            self.assertEqual(ok.status_code, 200)
+            off_home = self.client.get("/")
+            self.assertIn('data-anti-adblock="0"', off_home.text)
+        finally:
+            self.client.post(
+                "/api/admin/settings",
+                json={
+                    "block_us_enabled": True,
+                    "block_vpn_enabled": True,
+                    "anti_adblock_enabled": True,
+                    "blocked_countries": "US",
+                },
+            )
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -853,6 +853,7 @@ def render_page_context(page: dict[str, Any], origin: str) -> dict[str, Any]:
         },
         "ga4_measurement_id": settings.get("ga4_measurement_id", ""),
         "gsc_verification_code": settings.get("gsc_verification_code", ""),
+        "anti_adblock_enabled": settings.get("anti_adblock_enabled", "true") == "true",
         "total_pages_count": len(all_pages),
     }
 

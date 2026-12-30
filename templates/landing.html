@@ -35,7 +35,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/static/styles.css?v=2.2.0" />
+  <link rel="stylesheet" href="/static/styles.css?v=2.3.0" />
 
   {% if gsc_verification_code %}
   <meta name="google-site-verification" content="{{ gsc_verification_code }}" />
@@ -57,7 +57,7 @@
 
   <script type="application/ld+json">{{ json_ld | safe }}</script>
 </head>
-<body data-initial-platform="{{ page.platform or '' }}" data-initial-tool="{{ page.tool or '' }}" data-initial-target="{{ page.target or '' }}">
+<body data-initial-platform="{{ page.platform or '' }}" data-initial-tool="{{ page.tool or '' }}" data-initial-target="{{ page.target or '' }}" data-anti-adblock="{{ '1' if anti_adblock_enabled else '0' }}">
   <!-- Header -->
   <header class="header_v2">
     <div class="wrapper header__inner">
@@ -781,8 +781,27 @@
     </div>
   </div>
 
+  <!-- Modal: SEO-Safe AdBlock Notice -->
+  <div class="modal-backdrop hidden" id="adblock-modal" role="dialog" aria-modal="true" aria-labelledby="adblock-modal-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="adblock-modal-title">Bloqueador de anuncios detectado</h3>
+        <button type="button" class="modal-close-btn" data-close-modal="adblock-modal" aria-label="Cerrar">×</button>
+      </div>
+      <div class="modal-body">
+        <p style="margin: 0; color: var(--text-body);">
+          Para mantener <strong>{{ site_name }}</strong> gratuito, rápido y libre de ventanas emergentes invasivas, desactiva tu bloqueador de anuncios en este sitio y recarga la página antes de continuar.
+        </p>
+        <div class="modal-footer">
+          <button type="button" class="btn-small-outline" data-close-modal="adblock-modal">Cerrar</button>
+          <button type="button" class="btn-small-green" id="adblock-reload-btn">Ya lo desactivé, recargar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <div class="toast-container" id="toast-container" aria-live="polite"></div>
 
-  <script src="/static/app.js?v=2.1.0"></script>
+  <script src="/static/app.js?v=2.3.0"></script>
 </body>
 </html>

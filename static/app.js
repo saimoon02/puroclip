@@ -4,6 +4,36 @@
   const initialPlatform = document.body.dataset.initialPlatform || null;
   const initialTool = document.body.dataset.initialTool || null;
   const initialTarget = document.body.dataset.initialTarget || null;
+  const antiAdblockEnabled = document.body.dataset.antiAdblock === "1";
+
+  function detectAdblock() {
+    try {
+      const bait = document.createElement("div");
+      bait.className = "adsbox ad-banner pub_300x250 textads banner-ad";
+      bait.style.cssText = "position:absolute;left:-9999px;top:-9999px;width:1px;height:1px;pointer-events:none;";
+      bait.innerHTML = "&nbsp;";
+      document.body.appendChild(bait);
+      const style = window.getComputedStyle(bait);
+      const blocked =
+        bait.offsetHeight === 0 ||
+        bait.clientHeight === 0 ||
+        style.display === "none" ||
+        style.visibility === "hidden";
+      bait.remove();
+      return blocked;
+    } catch {
+      return false;
+    }
+  }
+
+  function ensureNoAdblock() {
+    if (!antiAdblockEnabled) return true;
+    if (detectAdblock()) {
+      openModal("adblock-modal");
+      return false;
+    }
+    return true;
+  }
 
   const state = {
     currentVideo: null,
@@ -107,6 +137,7 @@
 
   // Analyze URL
   async function analyzeCurrentUrl(allowPlaylist = false) {
+    if (!ensureNoAdblock()) return;
     const rawUrl = $("sf_url").value.trim();
     if (!rawUrl) {
       setFormError("Por favor, pegue el enlace de un video público.");
@@ -816,6 +847,7 @@
 
   $("converter-form").addEventListener("submit", async (e) => {
     e.preventDefault();
+    if (!ensureNoAdblock()) return;
     if (!state.selectedConvertFile) {
       showToast("Selecciona primero un archivo multimedia.", "error");
       return;
@@ -897,6 +929,7 @@
   });
 
   $("modal-sub-extract-btn").addEventListener("click", async () => {
+    if (!ensureNoAdblock()) return;
     const url = $("modal-sub-url").value.trim();
     if (!url) {
       $("modal-sub-error").textContent = "Introduce un enlace válido.";
@@ -957,6 +990,10 @@
       showToast("No se pudo copiar.", "error");
     }
   });
+
+  if ($("adblock-reload-btn")) {
+    $("adblock-reload-btn").addEventListener("click", () => window.location.reload());
+  }
 
   // FAQ Accordion
   document.querySelectorAll(".faq_item_title").forEach((btn) => {
