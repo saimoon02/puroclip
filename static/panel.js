@@ -3,6 +3,14 @@
 
   const $ = (id) => document.getElementById(id);
 
+  async function safeJson(res) {
+    try {
+      return await res.json();
+    } catch {
+      return {};
+    }
+  }
+
   const state = {
     overview: null,
     revenueMode: "current", // "current" | "target"
@@ -221,6 +229,7 @@
 
     $("mode-current-btn").classList.toggle("active", !isTarget);
     $("mode-target-btn").classList.toggle("active", isTarget);
+    $("mode-target-btn").textContent = `Simulador Meta (${money(rev.target_simulation.daily_usd)}/día)`;
 
     $("rev-daily").textContent = money(block.daily_usd);
     $("rev-monthly").textContent = money(block.monthly_usd);
@@ -275,11 +284,11 @@
 
   $("mode-current-btn").addEventListener("click", () => {
     state.revenueMode = "current";
-    renderIngresos(state.overview);
+    if (state.overview) renderIngresos(state.overview);
   });
   $("mode-target-btn").addEventListener("click", () => {
     state.revenueMode = "target";
-    renderIngresos(state.overview);
+    if (state.overview) renderIngresos(state.overview);
   });
 
   function renderConfig(d) {
@@ -353,7 +362,7 @@
               active: chk.checked,
             }),
           });
-          const data = await res.json();
+          const data = await safeJson(res);
           if (!res.ok) throw new Error(data.detail || "Error al guardar socio.");
           toast(`Socio ${offer.partner_name} actualizado.`, "ok");
           loadOverview();
@@ -381,7 +390,7 @@
           notify_indexnow: $("factory-indexnow-check").checked,
         }),
       });
-      const data = await res.json();
+      const data = await safeJson(res);
       if (!res.ok) throw new Error(data.detail || "Error en Fábrica SEO.");
       toast(`Fábrica ejecutada: +${data.created_count} páginas creadas.`, "ok");
       loadOverview();
@@ -443,7 +452,7 @@
           anti_adblock_enabled: $("cfg-anti-adblock").checked,
         }),
       });
-      const data = await res.json();
+      const data = await safeJson(res);
       if (!res.ok) throw new Error(data.detail || "Error al guardar.");
       toast("Configuración guardada correctamente.", "ok");
       loadOverview();

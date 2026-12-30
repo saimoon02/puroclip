@@ -7,6 +7,7 @@ import os
 import re
 import shutil
 import subprocess
+import uuid
 from pathlib import Path
 from typing import Any
 from urllib.parse import quote
@@ -543,7 +544,7 @@ def build_ydl_download_options(
 
     if pid in {"mp3_320", "mp3_192", "m4a", "wav"}:
         if not ffmpeg_path:
-            raise ValueError("FFmpeg no está disponible para extraer audio.")
+            raise ValueError("El servicio de extracción de audio no está disponible en este momento.")
         codec_map = {
             "mp3_320": ("mp3", "320"),
             "mp3_192": ("mp3", "192"),
@@ -817,7 +818,7 @@ def extract_subtitle_content(
     if fmt_clean not in {"txt", "srt", "vtt"}:
         raise ValueError("Formato de subtítulo no soportado. Usa txt, srt o vtt.")
 
-    work_dir = TMP_DIR / f"sub_{sanitize_filename(clean_lang, 16)}_{id(safe_url) & 0xFFFF:x}"
+    work_dir = TMP_DIR / f"sub_{sanitize_filename(clean_lang, 16)}_{uuid.uuid4().hex[:12]}"
     work_dir.mkdir(parents=True, exist_ok=True)
 
     try:
@@ -862,7 +863,7 @@ def extract_subtitle_content(
             else:
                 ffmpeg_path = get_ffmpeg_path()
                 if not ffmpeg_path:
-                    raise ValueError("FFmpeg es necesario para convertir el subtítulo a VTT.")
+                    raise ValueError("El servicio de conversión no está disponible para subtítulos VTT.")
                 subprocess.run(
                     [ffmpeg_path, "-y", "-i", str(src_file), str(dest_path)],
                     check=True,
@@ -875,7 +876,7 @@ def extract_subtitle_content(
             else:
                 ffmpeg_path = get_ffmpeg_path()
                 if not ffmpeg_path:
-                    raise ValueError("FFmpeg es necesario para convertir el subtítulo a SRT.")
+                    raise ValueError("El servicio de conversión no está disponible para subtítulos SRT.")
                 subprocess.run(
                     [ffmpeg_path, "-y", "-i", str(src_file), str(dest_path)],
                     check=True,

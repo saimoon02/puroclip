@@ -501,6 +501,18 @@ class SaveLocalTests(unittest.TestCase):
                 },
             )
 
+    def test_removed_legacy_artifacts_and_desktop_endpoints(self) -> None:
+        # Stale SaveLocal static/index.html must not exist
+        stale = self.client.get("/static/index.html")
+        self.assertEqual(stale.status_code, 404)
+
+        # Unauthenticated desktop explorer endpoints must not exist
+        open_res = self.client.post("/api/downloads/open-folder")
+        self.assertIn(open_res.status_code, (404, 405))
+
+        reveal_res = self.client.post("/api/downloads/test.mp4/reveal")
+        self.assertIn(reveal_res.status_code, (404, 405))
+
 
 if __name__ == "__main__":
     unittest.main()

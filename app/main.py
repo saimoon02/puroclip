@@ -9,7 +9,6 @@ import os
 import re
 import secrets
 import shutil
-import subprocess
 import threading
 import time
 import uuid
@@ -150,6 +149,9 @@ def _is_https_request(request: Request) -> bool:
 
 
 def _client_ip(request: Request) -> str:
+    cf_ip = (request.headers.get("cf-connecting-ip") or "").strip()
+    if cf_ip:
+        return cf_ip[:64]
     xff = (request.headers.get("x-forwarded-for") or "").split(",")[0].strip()
     if xff:
         return xff[:64]
@@ -480,28 +482,35 @@ async def api_analyze(request: Request, payload: AnalyzeRequest) -> dict[str, An
 
 
 @app.get("/api/thumbnail")
-async def api_thumbnail(url: str = Query(..., min_length=8, max_length=2048)) -> Response:
+async def api_thumbnail(request: Request, url: str = Query(..., min_length=8, max_length=2048)) -> Response:
+    _check_rate_limit(request, "thumbnail", limit=60)
     try:
-        safe_url = validate_external_url(url)
+        current_url = validate_external_url(url)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
-    async with httpx.AsyncClient(follow_redirects=True, timeout=10.0) as client:
-        try:
-            resp = await client.get(
-                safe_url,
-                headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"},
-            )
-        except httpx.HTTPError as exc:
-            raise HTTPException(status_code=502, detail="No se pudo cargar la miniatura.") from exc
+    from urllib.parse import urljoin
 
-    # Re-validate final URL after any HTTP redirects (anti-SSRF redirect guard)
-    try:
-        validate_external_url(str(resp.url))
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    headers = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"}
+    resp: httpx.Response | None = None
+    async with httpx.AsyncClient(follow_redirects=False, timeout=10.0) as client:
+        for _ in range(4):
+            try:
+                resp = await client.get(current_url, headers=headers)
+            except httpx.HTTPError as exc:
+                raise HTTPException(status_code=502, detail="No se pudo cargar la miniatura.") from exc
+            if resp.status_code in {301, 302, 303, 307, 308} and resp.headers.get("location"):
+                next_url = urljoin(str(resp.url), resp.headers["location"])
+                try:
+                    current_url = validate_external_url(next_url)
+                except ValueError as exc:
+                    raise HTTPException(status_code=400, detail=str(exc)) from exc
+                continue
+            break
+        else:
+            raise HTTPException(status_code=502, detail="Demasiadas redirecciones al cargar la miniatura.")
 
-    if resp.status_code >= 400:
+    if resp is None or resp.status_code >= 400:
         raise HTTPException(status_code=502, detail="Miniatura no disponible.")
 
     content_type = (resp.headers.get("content-type") or "").split(";")[0].strip().lower()
@@ -808,32 +817,6 @@ async def api_delete_download(request: Request, filename: str) -> dict[str, Any]
         raise HTTPException(status_code=500, detail="No se pudo eliminar el archivo.") from exc
 
     return {"deleted": filename}
-
-
-@app.post("/api/downloads/open-folder")
-async def api_open_folder() -> dict[str, Any]:
-    DOWNLOADS_DIR.mkdir(parents=True, exist_ok=True)
-    try:
-        subprocess.Popen(["explorer", str(DOWNLOADS_DIR)])
-    except OSError as exc:
-        raise HTTPException(status_code=500, detail="No se pudo abrir el explorador de archivos.") from exc
-    return {"opened": str(DOWNLOADS_DIR)}
-
-
-@app.post("/api/downloads/{filename}/reveal")
-async def api_reveal_file(filename: str) -> dict[str, Any]:
-    try:
-        target = resolve_safe_download_path(filename, DOWNLOADS_DIR)
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
-    except FileNotFoundError as exc:
-        raise HTTPException(status_code=404, detail=str(exc)) from exc
-
-    try:
-        subprocess.Popen(["explorer", f"/select,{target}"])
-    except OSError as exc:
-        raise HTTPException(status_code=500, detail="No se pudo abrir el explorador de archivos.") from exc
-    return {"revealed": target.name}
 
 
 class FactoryRunRequest(BaseModel):

@@ -46,6 +46,14 @@
   // DOM helpers
   const $ = (id) => document.getElementById(id);
 
+  async function safeJson(res) {
+    try {
+      return await res.json();
+    } catch {
+      return {};
+    }
+  }
+
   function showToast(message, type = "info") {
     const container = $("toast-container");
     const el = document.createElement("div");
@@ -159,7 +167,7 @@
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ url: rawUrl, allow_playlist: allowPlaylist }),
       });
-      const data = await res.json();
+      const data = await safeJson(res);
       if (!res.ok) {
         throw new Error(data.detail || "No se pudo analizar el enlace.");
       }
@@ -393,13 +401,14 @@
 
   // Start Download & Track via SSE
   async function startDownload(payload) {
+    if (!ensureNoAdblock()) return;
     try {
       const res = await fetch("/api/download", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });
-      const task = await res.json();
+      const task = await safeJson(res);
       if (!res.ok) throw new Error(task.detail || "No se pudo iniciar la descarga.");
 
       showToast("Descarga iniciada en segundo plano.", "info");
@@ -680,6 +689,7 @@
 
   // Inline Subtitles Extraction
   $("inline-extract-sub-btn").addEventListener("click", async () => {
+    if (!ensureNoAdblock()) return;
     if (!state.currentVideo) return;
     let parsed;
     try {
@@ -702,7 +712,7 @@
           format: fmt,
         }),
       });
-      const data = await res.json();
+      const data = await safeJson(res);
       if (!res.ok) throw new Error(data.detail || "No se pudieron extraer los subtítulos.");
 
       $("inline-sub-result").classList.remove("hidden");
@@ -748,6 +758,13 @@
   document.querySelectorAll(".modal-backdrop").forEach((backdrop) => {
     backdrop.addEventListener("click", (e) => {
       if (e.target === backdrop) closeModal(backdrop.id);
+    });
+  });
+
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape") return;
+    document.querySelectorAll(".modal-backdrop:not(.hidden)").forEach((backdrop) => {
+      closeModal(backdrop.id);
     });
   });
 
@@ -867,7 +884,7 @@
 
     try {
       const res = await fetch("/api/convert", { method: "POST", body: fd });
-      const data = await res.json();
+      const data = await safeJson(res);
       if (!res.ok) throw new Error(data.detail || "No se pudo iniciar la conversión.");
 
       subscribeToTask(data.task_id, "converter");
@@ -891,6 +908,7 @@
   }
 
   $("modal-sub-detect-btn").addEventListener("click", async () => {
+    if (!ensureNoAdblock()) return;
     const url = $("modal-sub-url").value.trim();
     if (!url) return;
     $("modal-sub-error").classList.add("hidden");
@@ -903,7 +921,7 @@
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ url, allow_playlist: false }),
       });
-      const data = await res.json();
+      const data = await safeJson(res);
       if (!res.ok) throw new Error(data.detail || "Error al detectar idiomas.");
 
       const subs = data.subtitles || [];
@@ -962,7 +980,7 @@
           format: $("modal-sub-format").value || "txt",
         }),
       });
-      const data = await res.json();
+      const data = await safeJson(res);
       if (!res.ok) throw new Error(data.detail || "No se pudieron extraer los subtítulos.");
 
       $("modal-sub-textarea").value = data.text || "";
