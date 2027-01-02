@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import ipaddress
+import os
 import re
 import socket
+import threading
 import unicodedata
 from pathlib import Path
 from urllib.parse import quote, urlparse
@@ -96,6 +98,10 @@ def sanitize_filename(name: str, max_len: int = 100) -> str:
     cleaned = unicodedata.normalize("NFC", name)
     cleaned = _FORBIDDEN_WIN_CHARS_RE.sub(" ", cleaned)
     cleaned = _MULTI_SPACE_RE.sub(" ", cleaned).strip(" .")
+    # Generated names must also pass resolve_safe_download_path.
+    cleaned = re.sub(r"\.{2,}", ".", cleaned)
+    if cleaned.startswith("_tmp"):
+        cleaned = "archivo" + cleaned
 
     if not cleaned:
         return "video"
@@ -126,6 +132,23 @@ def unique_destination_path(directory: Path, stem: str, ext: str) -> Path:
         candidate = directory / f"{safe_stem} ({counter}){normalized_ext}"
         counter += 1
     return candidate
+
+
+_PUBLISH_LOCK = threading.Lock()
+
+
+def publish_file(source: Path, directory: Path, stem: str) -> tuple[Path, int]:
+    """Publish a completed file from downloads/_tmp on the same filesystem."""
+    size = source.stat().st_size
+    if not size:
+        raise ValueError("No se generó contenido para el archivo.")
+    # A download can retain the original media date. TTL starts on publication.
+    os.utime(source, None)
+    with _PUBLISH_LOCK:
+        directory.mkdir(parents=True, exist_ok=True)
+        destination = unique_destination_path(directory, stem, source.suffix)
+        source.rename(destination)
+    return destination, size
 
 
 def resolve_safe_download_path(filename: str, downloads_dir: Path) -> Path:

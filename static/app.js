@@ -38,7 +38,12 @@
   const state = {
     currentVideo: null,
     activePlatform: initialPlatform,
-    activeEventSources: new Map(),
+    trackedTasks: new Map(),
+    analysisId: 0,
+    filesRequest: 0,
+    tasksRequest: 0,
+    expiryTimer: null,
+    subtitleRequest: 0,
     downloads: [],
     selectedConvertFile: null,
   };
@@ -47,11 +52,19 @@
   const $ = (id) => document.getElementById(id);
 
   async function safeJson(res) {
+    let data;
     try {
-      return await res.json();
+      data = await res.json();
     } catch {
-      return {};
+      throw new Error("Respuesta del servidor no válida. Vuelve a intentarlo.");
     }
+    if (!data || typeof data !== "object" || Array.isArray(data)) {
+      throw new Error("Respuesta del servidor incompleta.");
+    }
+    if (Array.isArray(data.detail)) {
+      throw new Error("Revisa el enlace y los datos introducidos.");
+    }
+    return data;
   }
 
   function showToast(message, type = "info") {
@@ -98,11 +111,11 @@
       if (!res.ok) return;
       const data = await res.json();
       const extEl = $("extractors-count");
-      if (extEl) {
-        extEl.textContent = Number(data.extractors_count || 1700).toLocaleString("es-ES");
+      if (extEl && Number.isInteger(data.extractors_count) && data.extractors_count > 0) {
+        extEl.textContent = `Extractores instalados: ${data.extractors_count.toLocaleString("es-ES")}.`;
       }
     } catch {
-      // Keep default extractor label if background health check fails
+      // Leave the count empty if health information is unavailable.
     }
   }
 
@@ -114,15 +127,21 @@
     $("clear-url-btn").classList.toggle("hidden", !hasVal);
   }
 
-  $("sf_url").addEventListener("input", () => {
+  function resetAnalysis() {
+    state.analysisId++;
+    state.currentVideo = null;
+    $("result-section").classList.add("hidden");
+    $("sf_submit").disabled = false;
+    $("submit-btn-text").textContent = "Descargar";
     syncClearBtn();
     setFormError("");
-  });
+  }
+
+  $("sf_url").addEventListener("input", resetAnalysis);
 
   $("clear-url-btn").addEventListener("click", () => {
     $("sf_url").value = "";
-    syncClearBtn();
-    setFormError("");
+    resetAnalysis();
     $("sf_url").focus();
   });
 
@@ -153,6 +172,8 @@
       return;
     }
 
+    const analysisId = ++state.analysisId;
+    state.currentVideo = null;
     setFormError("");
     $("result-section").classList.remove("hidden");
     $("result-loading").classList.remove("hidden");
@@ -168,22 +189,28 @@
         body: JSON.stringify({ url: rawUrl, allow_playlist: allowPlaylist }),
       });
       const data = await safeJson(res);
+      if (analysisId !== state.analysisId) return;
       if (!res.ok) {
         throw new Error(data.detail || "No se pudo analizar el enlace.");
       }
 
-      if (data.type === "playlist") {
+      if (data.type === "playlist" && Array.isArray(data.entries) && data.entries.length) {
         renderPlaylistResult(data);
-      } else {
+      } else if (data.type === "video" && data.webpage_url) {
         renderVideoResult(data);
+      } else {
+        throw new Error("No se encontraron videos para este enlace.");
       }
     } catch (err) {
+      if (analysisId !== state.analysisId) return;
       $("result-section").classList.add("hidden");
       setFormError(err.message || "Error al analizar el enlace.");
     } finally {
-      $("result-loading").classList.add("hidden");
-      $("sf_submit").disabled = false;
-      $("submit-btn-text").textContent = "Descargar";
+      if (analysisId === state.analysisId) {
+        $("result-loading").classList.add("hidden");
+        $("sf_submit").disabled = false;
+        $("submit-btn-text").textContent = "Descargar";
+      }
     }
   }
 
@@ -231,6 +258,14 @@
     // Populate quality select
     const select = $("preset-select");
     select.innerHTML = "";
+    $("primary-download-btn").disabled = !video.presets?.length;
+    $("toggle-more-formats-btn").disabled = !video.raw_formats?.length;
+    if (!video.presets?.length) {
+      const opt = document.createElement("option");
+      opt.textContent = video.raw_formats?.length ? "Usa Más formatos" : "Sin formatos disponibles";
+      select.appendChild(opt);
+    }
+    select.disabled = !video.presets?.length;
     (video.presets || []).forEach((preset) => {
       const opt = document.createElement("option");
       opt.value = preset.id;
@@ -244,6 +279,8 @@
     $("subtitles-panel").classList.add("hidden");
     $("inline-sub-result").classList.add("hidden");
     $("result-task-box").classList.add("hidden");
+    delete $("result-task-box").dataset.taskId;
+    delete $("res-task-actions").dataset.file;
 
     // Populate technical raw formats table
     const tbody = $("raw-formats-tbody");
@@ -315,7 +352,10 @@
 
     $("pl-platform").textContent = playlist.platform || "Lista";
     $("pl-title").textContent = playlist.title || "Lista de reproducción";
-    $("pl-meta").textContent = `${playlist.entry_count || playlist.entries.length} videos encontrados`;
+    const count = playlist.entry_count || playlist.entries.length;
+    $("pl-meta").textContent = count > playlist.entries.length
+      ? `Se muestran ${playlist.entries.length} de ${count} videos`
+      : `${count} videos encontrados`;
 
     const list = $("playlist-entries-list");
     list.innerHTML = "";
@@ -390,7 +430,8 @@
 
   $("primary-download-btn").addEventListener("click", () => {
     if (!state.currentVideo) return;
-    const presetId = $("preset-select").value || "best_mp4";
+    const presetId = $("preset-select").value;
+    if (!presetId || $("preset-select").disabled) return;
     startDownload({
       url: state.currentVideo.webpage_url,
       preset_id: presetId,
@@ -402,6 +443,7 @@
   // Start Download & Track via SSE
   async function startDownload(payload) {
     if (!ensureNoAdblock()) return;
+    const analysisId = state.analysisId;
     try {
       const res = await fetch("/api/download", {
         method: "POST",
@@ -409,10 +451,10 @@
         body: JSON.stringify(payload),
       });
       const task = await safeJson(res);
-      if (!res.ok) throw new Error(task.detail || "No se pudo iniciar la descarga.");
+      if (!res.ok || !task.task_id) throw new Error(task.detail || "No se pudo iniciar la descarga.");
 
       showToast("Descarga iniciada en segundo plano.", "info");
-      subscribeToTask(task.task_id, "result");
+      subscribeToTask(task, "result", analysisId === state.analysisId && !!state.currentVideo);
       refreshActiveTasks();
     } catch (err) {
       showToast(err.message || "Error al iniciar la descarga.", "error");
@@ -445,6 +487,7 @@
 
     const actions = $(ids.actions);
     actions.innerHTML = "";
+    delete actions.dataset.file;
 
     if (task.status === "queued" || task.status === "running" || task.status === "processing") {
       const cancelBtn = document.createElement("button");
@@ -454,6 +497,7 @@
       cancelBtn.addEventListener("click", () => cancelTask(task.task_id));
       actions.appendChild(cancelBtn);
     } else if (task.status === "completed" && task.download_url) {
+      actions.dataset.file = task.filename;
       const saveLink = document.createElement("a");
       saveLink.href = task.download_url;
       saveLink.download = task.filename || "";
@@ -470,7 +514,8 @@
     }
   }
 
-  function subscribeToTask(taskId, target = "result") {
+  function subscribeToTask(initial, target, visible = true) {
+    const taskId = initial.task_id;
     const ids =
       target === "converter"
         ? {
@@ -490,57 +535,92 @@
             actions: "res-task-actions",
           };
 
-    if (state.activeEventSources.has(taskId)) {
-      state.activeEventSources.get(taskId).close();
+    const tracked = { ids, es: null };
+    state.trackedTasks.set(taskId, tracked);
+    if (visible) $(ids.box).dataset.taskId = taskId;
+    updateTrackedTask(initial);
+    if (!state.trackedTasks.has(taskId) || typeof EventSource === "undefined") return;
+
+    // The regular task list also delivers progress if the stream is lost.
+    let es;
+    try {
+      es = new EventSource(`/api/tasks/${encodeURIComponent(taskId)}/events`);
+    } catch {
+      return; // Polling is already scheduled.
     }
-
-    const es = new EventSource(`/api/tasks/${encodeURIComponent(taskId)}/events`);
-    state.activeEventSources.set(taskId, es);
-
+    tracked.es = es;
     es.onmessage = (event) => {
       try {
         const task = JSON.parse(event.data);
-        renderTaskIntoBox(task, ids);
-        refreshActiveTasks();
-        if (["completed", "error", "cancelled"].includes(task.status)) {
-          es.close();
-          state.activeEventSources.delete(taskId);
-          if (task.status === "completed") {
-            showToast(`Listo: ${task.filename}`, "success");
-            loadDownloads();
-          } else if (task.status === "error") {
-            showToast(task.error || "Ocurrió un error en la tarea.", "error");
-          }
+        if (task.task_id === taskId) {
+          updateTrackedTask(task);
+          if (!state.trackedTasks.has(taskId)) refreshActiveTasks();
         }
       } catch {
-        // Ignore parse errors on keepalive
+        es.close();
+        tracked.es = null;
       }
     };
-
     es.onerror = () => {
       es.close();
-      state.activeEventSources.delete(taskId);
+      tracked.es = null;
     };
+  }
+
+  function updateTrackedTask(task) {
+    const tracked = state.trackedTasks.get(task.task_id);
+    if (!tracked) return;
+    const { ids, es } = tracked;
+    if (ids && $(ids.box).dataset.taskId === task.task_id) renderTaskIntoBox(task, ids);
+    if (!["completed", "error", "cancelled"].includes(task.status)) return;
+    es?.close();
+    state.trackedTasks.delete(task.task_id);
+    if (task.status === "completed") {
+      showToast(`Listo: ${task.filename}`, "success");
+      loadDownloads();
+    } else if (task.status === "error") {
+      showToast(task.error || "Ocurrió un error en la tarea.", "error");
+    }
   }
 
   async function cancelTask(taskId) {
     try {
-      await fetch(`/api/tasks/${encodeURIComponent(taskId)}/cancel`, { method: "POST" });
-      showToast("Tarea cancelada.", "info");
+      const res = await fetch(`/api/tasks/${encodeURIComponent(taskId)}/cancel`, { method: "POST" });
+      const task = await safeJson(res);
+      if (!res.ok || task.task_id !== taskId || !["cancelled", "completed", "error"].includes(task.status)) {
+        throw new Error(task.detail || "No se pudo cancelar la tarea.");
+      }
+      updateTrackedTask(task);
+      showToast(task.status === "cancelled" ? "Tarea cancelada." : "La tarea ya finalizó.", "info");
+    } catch (err) {
+      showToast(err.message || "No se pudo cancelar la tarea.", "error");
+    } finally {
       refreshActiveTasks();
-    } catch {
-      showToast("No se pudo cancelar la tarea.", "error");
     }
   }
 
   async function refreshActiveTasks() {
+    const request = ++state.tasksRequest;
+    const tracking = [...state.trackedTasks.keys()];
     try {
       const res = await fetch("/api/tasks");
       if (!res.ok) return;
       const data = await res.json();
-      const active = (data.tasks || []).filter((t) =>
+      if (request !== state.tasksRequest || !Array.isArray(data.tasks)) return;
+      for (const id of tracking) {
+        const current = data.tasks.find(t => t.task_id === id);
+        if (!current) {
+          updateTrackedTask({ task_id: id, status: "error", error: "La tarea ya no está disponible en esta sesión." });
+        } else if (!state.trackedTasks.get(id)?.es || ["completed", "error", "cancelled"].includes(current.status)) {
+          updateTrackedTask(current);
+        }
+      }
+      const active = data.tasks.filter((t) =>
         ["queued", "running", "processing"].includes(t.status)
       );
+      for (const task of active) {
+        if (!state.trackedTasks.has(task.task_id)) state.trackedTasks.set(task.task_id, {});
+      }
       const container = $("active-tasks-list");
       container.innerHTML = "";
       if (active.length === 0) {
@@ -591,16 +671,39 @@
   }
 
   // Downloads Manager
-  async function loadDownloads() {
+  async function loadDownloads(manual = false) {
+    const request = ++state.filesRequest;
     try {
       const res = await fetch("/api/downloads");
-      if (!res.ok) return;
-      const data = await res.json();
-      state.downloads = data.files || [];
+      const data = await safeJson(res);
+      if (request !== state.filesRequest) return;
+      if (!res.ok || !Array.isArray(data.files)) throw new Error("No se pudo actualizar la lista.");
+      const available = new Set(data.files.map(f => f.filename));
+      for (const [id, stage] of [["res-task-actions", "res-task-stage"], ["conv-actions", "conv-stage"]]) {
+        const actions = $(id);
+        const file = actions.dataset.file;
+        if (file && !available.has(file)) {
+          actions.innerHTML = "";
+          delete actions.dataset.file;
+          $(stage).textContent = "Archivo eliminado o caducado.";
+        }
+      }
+      for (const id of ["modal-sub-download-link", "inline-download-sub-link"]) {
+        const link = $(id);
+        if (link.download && !available.has(link.download)) link.classList.add("hidden");
+      }
+      clearTimeout(state.expiryTimer);
+      const nextExpiry = data.files.reduce((next, file) =>
+        Number.isFinite(file.expires_in) ? Math.min(next, file.expires_in) : next, Infinity);
+      if (Number.isFinite(nextExpiry)) {
+        const wait = Math.max(1, Math.min(86400, nextExpiry)) * 1000;
+        state.expiryTimer = setTimeout(() => loadDownloads(), wait);
+      }
+      state.downloads = data.files;
       $("nav-downloads-count").textContent = String(state.downloads.length);
       renderDownloadsList();
     } catch {
-      // Ignore
+      if (manual && request === state.filesRequest) showToast("No se pudo actualizar la lista.", "error");
     }
   }
 
@@ -640,6 +743,10 @@
       const metaEl = document.createElement("div");
       metaEl.className = "download-file-row__meta";
       metaEl.textContent = `${formatBytes(file.size)} · ${file.modified_at.replace("T", " ")}`;
+      if (Number.isFinite(file.expires_in)) {
+        const expires = new Date(Date.now() + file.expires_in * 1000);
+        metaEl.textContent += ` · Caduca el ${expires.toLocaleString("es-ES")}`;
+      }
       textWrap.append(nameEl, metaEl);
       info.append(kindPill, textWrap);
 
@@ -674,11 +781,15 @@
   }
 
   $("downloads-search").addEventListener("input", renderDownloadsList);
-  $("refresh-downloads-btn").addEventListener("click", loadDownloads);
+  $("refresh-downloads-btn").addEventListener("click", () => loadDownloads(true));
 
   async function deleteFile(filename) {
     try {
       const res = await fetch(`/api/downloads/${encodeURIComponent(filename)}`, { method: "DELETE" });
+      if (res.status === 404) {
+        loadDownloads();
+        throw new Error("Archivo eliminado o caducado.");
+      }
       if (!res.ok) throw new Error("No se pudo eliminar.");
       showToast("Archivo eliminado.", "info");
       loadDownloads();
@@ -688,6 +799,12 @@
   }
 
   // Inline Subtitles Extraction
+  for (const id of ["inline-sub-lang", "inline-sub-format"]) {
+    $(id).addEventListener("change", () => {
+      $("inline-sub-result").classList.add("hidden");
+    });
+  }
+
   $("inline-extract-sub-btn").addEventListener("click", async () => {
     if (!ensureNoAdblock()) return;
     if (!state.currentVideo) return;
@@ -698,6 +815,10 @@
       return;
     }
     const fmt = $("inline-sub-format").value || "txt";
+    const video = state.currentVideo;
+    $("inline-sub-result").classList.add("hidden");
+    $("inline-sub-lang").disabled = true;
+    $("inline-sub-format").disabled = true;
     $("inline-extract-sub-btn").disabled = true;
     $("inline-extract-sub-btn").textContent = "Extrayendo...";
 
@@ -713,8 +834,11 @@
         }),
       });
       const data = await safeJson(res);
-      if (!res.ok) throw new Error(data.detail || "No se pudieron extraer los subtítulos.");
-
+      if (video !== state.currentVideo) return;
+      if (!res.ok || !data.filename || !data.download_url) {
+        throw new Error(data.detail || "No se pudieron extraer los subtítulos.");
+      }
+      $("inline-download-sub-link").classList.remove("hidden");
       $("inline-sub-result").classList.remove("hidden");
       $("inline-sub-status").textContent = `Guardado: ${data.filename}`;
       $("inline-sub-text").value = data.text || "";
@@ -723,8 +847,10 @@
       loadDownloads();
       showToast("Subtítulos extraídos correctamente.", "success");
     } catch (err) {
-      showToast(err.message || "Error al extraer subtítulos.", "error");
+      if (video === state.currentVideo) showToast(err.message || "Error al extraer subtítulos.", "error");
     } finally {
+      $("inline-sub-lang").disabled = false;
+      $("inline-sub-format").disabled = false;
       $("inline-extract-sub-btn").disabled = false;
       $("inline-extract-sub-btn").textContent = "Extraer";
     }
@@ -808,13 +934,14 @@
   function openConverterModal(defaultTarget = "mp3") {
     $("converter-target-format").value = defaultTarget;
     syncConverterGifFields();
-    $("converter-progress-box").classList.add("hidden");
     openModal("converter-modal");
   }
 
   function syncConverterGifFields() {
     const isGif = $("converter-target-format").value === "gif";
     $("converter-gif-fields").classList.toggle("hidden", !isGif);
+    $("converter-gif-fps").disabled = !isGif;
+    $("converter-gif-width").disabled = !isGif;
   }
 
   $("converter-target-format").addEventListener("change", syncConverterGifFields);
@@ -858,6 +985,13 @@
   });
 
   function setSelectedConvertFile(file) {
+    if (!file.size || file.size > 2 * 1024 ** 3) {
+      state.selectedConvertFile = null;
+      fileInput.value = "";
+      $("converter-file-label").textContent = "Selecciona otro archivo";
+      showToast(!file.size ? "El archivo está vacío." : "El archivo supera el límite de 2 GB.", "error");
+      return;
+    }
     state.selectedConvertFile = file;
     $("converter-file-label").textContent = `${file.name} (${formatBytes(file.size)})`;
   }
@@ -874,8 +1008,10 @@
     fd.append("file", state.selectedConvertFile);
     fd.append("target_format", $("converter-target-format").value);
     fd.append("quality", $("converter-quality").value);
-    fd.append("gif_fps", $("converter-gif-fps").value || "12");
-    fd.append("gif_width", $("converter-gif-width").value || "480");
+    if ($("converter-target-format").value === "gif") {
+      fd.append("gif_fps", $("converter-gif-fps").value || "12");
+      fd.append("gif_width", $("converter-gif-width").value || "480");
+    }
     if ($("converter-start").value) fd.append("start_time", $("converter-start").value);
     if ($("converter-duration").value) fd.append("duration", $("converter-duration").value);
 
@@ -885,9 +1021,9 @@
     try {
       const res = await fetch("/api/convert", { method: "POST", body: fd });
       const data = await safeJson(res);
-      if (!res.ok) throw new Error(data.detail || "No se pudo iniciar la conversión.");
+      if (!res.ok || !data.task_id) throw new Error(data.detail || "No se pudo iniciar la conversión.");
 
-      subscribeToTask(data.task_id, "converter");
+      subscribeToTask(data, "converter");
       refreshActiveTasks();
     } catch (err) {
       showToast(err.message || "Error en la conversión.", "error");
@@ -898,10 +1034,28 @@
   });
 
   // Subtitles Modal Logic
+  const initialLanguages = $("modal-sub-lang").innerHTML;
+
+  function resetSubtitles(resetLanguages = false) {
+    state.subtitleRequest++;
+    if (resetLanguages) $("modal-sub-lang").innerHTML = initialLanguages;
+    $("modal-sub-error").classList.add("hidden");
+    $("modal-sub-textarea").value = "";
+    for (const id of ["modal-sub-textarea", "modal-sub-copy-btn", "modal-sub-download-link"]) {
+      $(id).classList.add("hidden");
+    }
+  }
+
+  $("modal-sub-url").addEventListener("input", () => resetSubtitles(true));
+  $("modal-sub-lang").addEventListener("change", () => resetSubtitles());
+  $("modal-sub-format").addEventListener("change", () => resetSubtitles());
+
   function openSubtitlesModal(defaultFmt = "txt") {
     $("modal-sub-format").value = defaultFmt;
-    if ($("sf_url").value.trim()) {
-      $("modal-sub-url").value = $("sf_url").value.trim();
+    const url = $("sf_url").value.trim();
+    if (url && url !== $("modal-sub-url").value.trim()) {
+      $("modal-sub-url").value = url;
+      resetSubtitles(true);
     }
     $("modal-sub-error").classList.add("hidden");
     openModal("subtitles-modal");
@@ -910,9 +1064,14 @@
   $("modal-sub-detect-btn").addEventListener("click", async () => {
     if (!ensureNoAdblock()) return;
     const url = $("modal-sub-url").value.trim();
-    if (!url) return;
-    $("modal-sub-error").classList.add("hidden");
+    resetSubtitles(true);
+    if (!url) {
+      $("modal-sub-error").textContent = "Introduce un enlace válido.";
+      $("modal-sub-error").classList.remove("hidden");
+      return;
+    }
     $("modal-sub-detect-btn").disabled = true;
+    const request = state.subtitleRequest;
     $("modal-sub-detect-btn").textContent = "Buscando...";
 
     try {
@@ -922,6 +1081,7 @@
         body: JSON.stringify({ url, allow_playlist: false }),
       });
       const data = await safeJson(res);
+      if (request !== state.subtitleRequest) return;
       if (!res.ok) throw new Error(data.detail || "Error al detectar idiomas.");
 
       const subs = data.subtitles || [];
@@ -938,6 +1098,7 @@
       });
       showToast(`${subs.length} idiomas detectados.`, "success");
     } catch (err) {
+      if (request !== state.subtitleRequest) return;
       $("modal-sub-error").textContent = err.message;
       $("modal-sub-error").classList.remove("hidden");
     } finally {
@@ -948,6 +1109,7 @@
 
   $("modal-sub-extract-btn").addEventListener("click", async () => {
     if (!ensureNoAdblock()) return;
+    resetSubtitles();
     const url = $("modal-sub-url").value.trim();
     if (!url) {
       $("modal-sub-error").textContent = "Introduce un enlace válido.";
@@ -967,6 +1129,7 @@
     }
 
     $("modal-sub-extract-btn").disabled = true;
+    const request = state.subtitleRequest;
     $("modal-sub-extract-btn").textContent = "Extrayendo...";
 
     try {
@@ -981,7 +1144,10 @@
         }),
       });
       const data = await safeJson(res);
-      if (!res.ok) throw new Error(data.detail || "No se pudieron extraer los subtítulos.");
+      if (request !== state.subtitleRequest) return;
+      if (!res.ok || !data.filename || !data.download_url) {
+        throw new Error(data.detail || "No se pudieron extraer los subtítulos.");
+      }
 
       $("modal-sub-textarea").value = data.text || "";
       $("modal-sub-textarea").classList.remove("hidden");
@@ -992,6 +1158,7 @@
       loadDownloads();
       showToast("Subtítulos guardados correctamente.", "success");
     } catch (err) {
+      if (request !== state.subtitleRequest) return;
       $("modal-sub-error").textContent = err.message;
       $("modal-sub-error").classList.remove("hidden");
     } finally {

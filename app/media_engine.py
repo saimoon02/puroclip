@@ -15,7 +15,7 @@ from urllib.parse import quote
 import yt_dlp
 
 from app.config import DOWNLOADS_DIR, TMP_DIR, get_ffmpeg_path
-from app.security import sanitize_filename, unique_destination_path, validate_external_url
+from app.security import publish_file, sanitize_filename, validate_external_url
 from app.task_manager import TaskManager
 
 _FORMAT_ID_RE = re.compile(r"^[A-Za-z0-9_.+-]{1,64}$")
@@ -55,7 +55,7 @@ _AUDIO_PRESETS: list[dict[str, Any]] = [
     },
     {
         "id": "m4a",
-        "label": "M4A Audio original",
+        "label": "M4A Audio",
         "badge": "M4A",
         "ext": "m4a",
         "kind": "audio",
@@ -263,9 +263,12 @@ def curate_formats(info: dict[str, Any]) -> tuple[list[dict[str, Any]], list[dic
         resolution_label = fmt.get("resolution") or (
             f"{width}x{height}" if width and height else (f"{height}p" if height else "Audio")
         )
+        format_id = str(fmt.get("format_id") or "")
+        if not _FORMAT_ID_RE.fullmatch(format_id):
+            continue
         raw_formats.append(
             {
-                "format_id": str(fmt.get("format_id") or ""),
+                "format_id": format_id,
                 "ext": ext or "mp4",
                 "resolution": resolution_label,
                 "height": height or None,
@@ -296,12 +299,10 @@ def curate_formats(info: dict[str, Any]) -> tuple[list[dict[str, Any]], list[dic
 
     if video_candidates and max_res > 0:
         for tier_height, label, badge in _STANDARD_TIERS:
-            # Include tiers up to max available (with slight tolerance e.g. 700 matches 720p)
+            # A lower stream must not be advertised as several higher resolutions.
             matching = [
-                (res, f) for res, f in video_candidates if res <= tier_height + 20 and res >= max(240, tier_height - 140)
+                (res, f) for res, f in video_candidates if abs(res - tier_height) <= 20
             ]
-            if not matching and tier_height <= max_res and tier_height in {720, 480, 360}:
-                matching = [(res, f) for res, f in video_candidates if res <= tier_height + 20]
 
             if not matching:
                 continue
@@ -334,7 +335,8 @@ def curate_formats(info: dict[str, Any]) -> tuple[list[dict[str, Any]], list[dic
                 }
             )
 
-    if not presets and (video_candidates or info.get("url") or raw_formats):
+    direct_video = not formats and info.get("url") and info.get("vcodec") != "none"
+    if not presets and (video_candidates or direct_video):
         presets.append(
             {
                 "id": "best_mp4",
@@ -347,7 +349,8 @@ def curate_formats(info: dict[str, Any]) -> tuple[list[dict[str, Any]], list[dic
             }
         )
 
-    if ffmpeg_ok:
+    direct_audio = not formats and info.get("url") and info.get("acodec") != "none"
+    if ffmpeg_ok and (any(f["has_audio"] for f in raw_formats) or direct_audio):
         presets.extend(dict(item) for item in _AUDIO_PRESETS)
 
     return presets, raw_formats
@@ -401,7 +404,7 @@ def _apply_optional_proxy(opts: dict[str, Any]) -> dict[str, Any]:
     return opts
 
 
-def analyze_url(url: str, allow_playlist: bool = False) -> dict[str, Any]:
+def analyze_url(url: str, allow_playlist: bool = False, *, _single_entry: bool = False) -> dict[str, Any]:
     """Inspect a public video or playlist URL using yt-dlp without downloading."""
     safe_url = validate_external_url(url)
 
@@ -428,7 +431,9 @@ def analyze_url(url: str, allow_playlist: bool = False) -> dict[str, Any]:
             info = raw_entries[0]
         elif len(raw_entries) == 1 and (raw_entries[0].get("webpage_url") or raw_entries[0].get("url")):
             single_url = raw_entries[0].get("webpage_url") or raw_entries[0].get("url")
-            return analyze_url(str(single_url), allow_playlist=False)
+            if _single_entry or single_url == safe_url:
+                raise ValueError("No se pudo identificar un video individual en la lista.")
+            return analyze_url(str(single_url), allow_playlist=False, _single_entry=True)
         else:
             entries_out: list[dict[str, Any]] = []
             for idx, entry in enumerate(raw_entries[:30], start=1):
@@ -533,8 +538,10 @@ def build_ydl_download_options(
     if format_id:
         if not _FORMAT_ID_RE.match(format_id):
             raise ValueError("Identificador de formato inválido.")
-        if include_audio and ffmpeg_path:
-            opts["format"] = f"{format_id}+bestaudio/best"
+        if include_audio:
+            if not ffmpeg_path:
+                raise ValueError("No se puede combinar audio en este momento. Desmarca la opción de audio.")
+            opts["format"] = f"{format_id}+bestaudio"
             opts["merge_output_format"] = "mp4"
         else:
             opts["format"] = format_id
@@ -614,9 +621,7 @@ def run_download_task(
 ) -> None:
     """Worker entry point to download and finalize a media file via yt-dlp."""
     target_dir = output_dir or DOWNLOADS_DIR
-    target_dir.mkdir(parents=True, exist_ok=True)
     work_dir = TMP_DIR / task_id
-    work_dir.mkdir(parents=True, exist_ok=True)
     hinted_paths: list[Path] = []
     safe_stem = sanitize_filename(title_hint or "video")
 
@@ -674,6 +679,9 @@ def run_download_task(
                 hinted_paths.append(Path(filepath))
 
     try:
+        if manager.is_cancelled(task_id):
+            return
+        work_dir.mkdir(parents=True, exist_ok=True)
         safe_url = validate_external_url(url)
         manager.update_task(
             task_id,
@@ -692,6 +700,8 @@ def run_download_task(
             postprocessor_hook=postprocessor_hook,
         )
 
+        if manager.is_cancelled(task_id):
+            return
         with yt_dlp.YoutubeDL(opts) as ydl:
             info = ydl.extract_info(safe_url, download=True)
 
@@ -710,22 +720,7 @@ def run_download_task(
         if produced is None:
             raise RuntimeError("El procesamiento finalizó sin generar un archivo de salida.")
 
-        dest = unique_destination_path(target_dir, safe_stem, produced.suffix or ".mp4")
-        shutil.move(str(produced), str(dest))
-
-        final_size = dest.stat().st_size if dest.exists() else None
-        manager.update_task(
-            task_id,
-            status="completed",
-            stage="Descarga completada",
-            percent=100.0,
-            speed=None,
-            eta=None,
-            downloaded_bytes=final_size,
-            total_bytes=final_size,
-            filename=dest.name,
-            download_url=f"/api/downloads/{quote(dest.name, safe='')}",
-        )
+        manager.complete_file(task_id, produced, target_dir, safe_stem, "Descarga completada")
     except DownloadCancelledError:
         manager.update_task(
             task_id,
@@ -744,7 +739,10 @@ def run_download_task(
                 eta=None,
             )
             return
-        _, friendly = translate_ytdlp_error(exc)
+        if isinstance(exc, ValueError):
+            friendly = str(exc)
+        else:
+            _, friendly = translate_ytdlp_error(exc)
         manager.update_task(
             task_id,
             status="error",
@@ -762,7 +760,8 @@ def clean_vtt_to_text(vtt_content: str) -> str:
     lines: list[str] = []
     skip_note = False
 
-    for raw_line in vtt_content.splitlines():
+    raw_lines = vtt_content.lstrip("\ufeff").splitlines()
+    for index, raw_line in enumerate(raw_lines):
         stripped = raw_line.strip()
         if not stripped:
             skip_note = False
@@ -774,7 +773,7 @@ def clean_vtt_to_text(vtt_content: str) -> str:
         if stripped.startswith("NOTE"):
             skip_note = True
             continue
-        if stripped.isdigit():
+        if stripped.isdigit() and index + 1 < len(raw_lines) and _VTT_TIMESTAMP_RE.match(raw_lines[index + 1].strip()):
             continue
         if _VTT_TIMESTAMP_RE.match(stripped):
             continue
@@ -831,7 +830,7 @@ def extract_subtitle_content(
                 "writesubtitles": not auto,
                 "writeautomaticsub": auto,
                 "subtitleslangs": [clean_lang],
-                "subtitlesformat": "vtt/srt/best",
+                "subtitlesformat": "srt/vtt/best" if fmt_clean == "srt" else "vtt/srt/best",
                 "outtmpl": str(work_dir / "subs.%(ext)s"),
                 "socket_timeout": 20,
             }
@@ -848,41 +847,33 @@ def extract_subtitle_content(
             raise ValueError(f"No se encontraron subtítulos disponibles para el idioma '{clean_lang}'.")
 
         src_file = sub_files[0]
-        raw_content = src_file.read_text(encoding="utf-8", errors="replace")
-        plain_text = clean_vtt_to_text(raw_content)
+
+        def convert_track(target: str) -> Path:
+            if src_file.suffix.lower() == f".{target}":
+                return src_file
+            ffmpeg_path = get_ffmpeg_path()
+            if not ffmpeg_path:
+                raise ValueError("El servicio de conversión de subtítulos no está disponible.")
+            converted = work_dir / f"converted.{target}"
+            try:
+                subprocess.run(
+                    [ffmpeg_path, "-y", "-i", str(src_file), str(converted)],
+                    check=True, capture_output=True, timeout=60,
+                )
+            except subprocess.SubprocessError as exc:
+                raise ValueError("No se pudo convertir la pista de subtítulos.") from exc
+            return converted
+
+        preview = src_file if src_file.suffix.lower() in {".vtt", ".srt"} else convert_track("vtt")
+        plain_text = clean_vtt_to_text(preview.read_text(encoding="utf-8-sig", errors="replace"))
+        if fmt_clean == "txt":
+            output = work_dir / "transcript.txt"
+            output.write_text(plain_text, encoding="utf-8")
+        else:
+            output = preview if preview.suffix.lower() == f".{fmt_clean}" else convert_track(fmt_clean)
 
         title_stem = sanitize_filename(str((info or {}).get("title") or "subtitulos"))
-        dest_stem = f"{title_stem} [{clean_lang}]"
-        dest_path = unique_destination_path(target_dir, dest_stem, f".{fmt_clean}")
-
-        if fmt_clean == "txt":
-            dest_path.write_text(plain_text, encoding="utf-8")
-        elif fmt_clean == "vtt":
-            if src_file.suffix.lower() == ".vtt":
-                shutil.copyfile(src_file, dest_path)
-            else:
-                ffmpeg_path = get_ffmpeg_path()
-                if not ffmpeg_path:
-                    raise ValueError("El servicio de conversión no está disponible para subtítulos VTT.")
-                subprocess.run(
-                    [ffmpeg_path, "-y", "-i", str(src_file), str(dest_path)],
-                    check=True,
-                    capture_output=True,
-                    text=True,
-                )
-        elif fmt_clean == "srt":
-            if src_file.suffix.lower() == ".srt":
-                shutil.copyfile(src_file, dest_path)
-            else:
-                ffmpeg_path = get_ffmpeg_path()
-                if not ffmpeg_path:
-                    raise ValueError("El servicio de conversión no está disponible para subtítulos SRT.")
-                subprocess.run(
-                    [ffmpeg_path, "-y", "-i", str(src_file), str(dest_path)],
-                    check=True,
-                    capture_output=True,
-                    text=True,
-                )
+        dest_path, _ = publish_file(output, target_dir, f"{title_stem} [{clean_lang}]")
 
         return {
             "filename": dest_path.name,

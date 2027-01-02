@@ -35,7 +35,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/static/styles.css?v=2.4.0" />
+  <link rel="stylesheet" href="/static/styles.css?v=2.4.1" />
 
   {% if gsc_verification_code %}
   <meta name="google-site-verification" content="{{ gsc_verification_code }}" />
@@ -166,8 +166,8 @@
         {% endif %}
 
         <p class="terms__string">
-          Sin anuncios, sin rastreadores y compatible con videos públicos de más de
-          <span id="extractors-count">1,700</span> sitios.
+          Usa enlaces públicos que tengas permiso para descargar. La disponibilidad depende de cada video.
+          <span id="extractors-count"></span>
         </p>
 
         <!-- Quick Tutorial Row -->
@@ -654,11 +654,11 @@
         <button type="button" class="modal-close-btn" data-close-modal="converter-modal" aria-label="Cerrar">×</button>
       </div>
       <form id="converter-form" class="modal-body">
-        <div class="drop-zone" id="converter-drop-zone">
-          <input type="file" id="converter-file-input" accept="video/*,audio/*,.mkv,.flv,.ts,.mov,.webm,.avi" hidden />
-          <p class="drop-zone__title" id="converter-file-label">Arrastra un archivo aquí o haz clic para seleccionar</p>
+        <input type="file" id="converter-file-input" accept=".mp4,.mov,.mkv,.webm,.avi,.flv,.m4v,.wmv,.ts,.mp3,.wav,.m4a,.ogg,.flac,.aac" hidden />
+        <button type="button" class="drop-zone" id="converter-drop-zone">
+          <span class="drop-zone__title" id="converter-file-label">Arrastra un archivo aquí o haz clic para seleccionar</span>
           <span class="drop-zone__sub">MP4, MOV, MKV, WEBM, AVI, MP3, WAV, M4A (hasta 2 GB)</span>
-        </div>
+        </button>
 
         <div class="modal-grid-2">
           <label class="field-group">
@@ -736,7 +736,7 @@
       </div>
       <div class="modal-body">
         <div class="modal-inline-row">
-          <input type="url" id="modal-sub-url" class="text-input-clean" placeholder="Pegue el enlace de YouTube o video con subtítulos..." />
+          <input type="url" id="modal-sub-url" class="text-input-clean" aria-label="Enlace del video con subtítulos" placeholder="Pegue el enlace de YouTube o video con subtítulos..." />
           <button type="button" class="btn-small-green" id="modal-sub-detect-btn">Detectar idiomas</button>
         </div>
 
@@ -764,7 +764,7 @@
           <a href="#" class="btn-small-green hidden" id="modal-sub-download-link" download>Descargar archivo</a>
         </div>
 
-        <div class="form-error-banner hidden" id="modal-sub-error"></div>
+        <div class="form-error-banner hidden" id="modal-sub-error" role="alert"></div>
         <textarea id="modal-sub-textarea" class="subtitle-textarea hidden" readonly rows="10"></textarea>
       </div>
     </div>
@@ -802,6 +802,6 @@
 
   <div class="toast-container" id="toast-container" aria-live="polite"></div>
 
-  <script src="/static/app.js?v=2.4.0"></script>
+  <script src="/static/app.js?v=2.4.1"></script>
 </body>
 </html>

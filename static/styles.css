@@ -284,6 +284,7 @@ body {
 }
 
 .link-form__input-wrap {
+  min-width: 0;
   flex: 1;
   display: flex;
   align-items: center;
@@ -297,6 +298,7 @@ body {
 }
 
 .link-form__input {
+  min-width: 0;
   flex: 1;
   width: 100%;
   border: none;
@@ -483,7 +485,7 @@ body {
 
 .result-card__grid {
   display: grid;
-  grid-template-columns: 280px 1fr;
+  grid-template-columns: 280px minmax(0, 1fr);
   gap: 22px;
   align-items: start;
 }
@@ -594,6 +596,7 @@ body {
 
 .sf-split-group {
   display: inline-flex;
+  max-width: 100%;
   align-items: stretch;
   border-radius: 10px;
   overflow: hidden;
@@ -628,8 +631,8 @@ body {
   font-size: 13.5px;
   font-weight: 500;
   padding: 0 12px;
-  min-width: 195px;
-  outline: none;
+  min-width: 0;
+  outline-offset: -3px;
   cursor: pointer;
 }
 
@@ -1864,6 +1867,10 @@ body {
 }
 
 .drop-zone {
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  flex-shrink: 0;
   border: 2px dashed rgba(255, 90, 54, 0.5);
   background: rgba(255, 90, 54, 0.06);
   border-radius: 12px;
@@ -1879,6 +1886,8 @@ body {
 }
 
 .drop-zone__title {
+  display: block;
+  overflow-wrap: anywhere;
   margin: 0 0 4px;
   font-weight: 600;
   color: var(--text-heading);
@@ -1957,12 +1966,37 @@ body {
 }
 
 /* Responsive Breakpoints */
+.result-title, .result-meta, .task-stage, .toast, .modal-header h3, #inline-sub-status {
+  overflow-wrap: anywhere;
+}
+
+.download-file-row__info, .compact-select, .downloads-header-actions {
+  max-width: 100%;
+}
+
+.toast-container { max-width: calc(100% - 36px); }
+.field-group, .modal-inline-row input, .result-card__grid > * { min-width: 0; }
+.sf-split-controls :disabled { opacity: .65; cursor: default; }
+
 @media (max-width: 820px) {
   .result-card__grid,
-  .guide-box,
   .split-block,
   .footer-inner {
     grid-template-columns: 1fr;
+  }
+
+  .guide-box {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .guide-step,
+  .guide-step__text > div,
+  .mock-url {
+    min-width: 0;
+  }
+
+  .mock-split {
+    max-width: 100%;
   }
 
   .important-services {
@@ -1997,6 +2031,7 @@ body {
   }
 
   .link-form__input-wrap {
+    flex: auto;
     height: 46px;
     padding: 0 4px 0 10px;
   }
@@ -2012,8 +2047,25 @@ body {
     grid-template-columns: 1fr;
   }
 
-  .download-file-row {
+  .sf-split-group, .modal-inline-row {
+    flex-direction: column;
+    width: 100%;
+  }
+
+  .sf-download-main-btn { justify-content: center; }
+  .sf-preset-select, .modal-inline-row button, .modal-close-btn, .input-icon-btn { min-height: 44px; }
+  .modal-inline-row input { flex: auto; }
+  .modal-close-btn { min-width: 44px; }
+  .link-form__input, .sf-preset-select, .text-input-clean, .field-group input, .field-group select,
+  .compact-select, .downloads-search-input { font-size: 16px; }
+
+  .task-row-bottom, .subtitle-preview-actions, .subtitle-preview-actions > div,
+  .playlist-entry > div:last-child, .modal-footer { flex-wrap: wrap; }
+
+  .playlist-entry, .download-file-row {
     flex-direction: column;
     align-items: flex-start;
   }
+
+  .playlist-entry__left, .download-file-row__actions { max-width: 100%; }
 }

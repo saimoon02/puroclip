@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import math
 import mimetypes
 import os
 import re
@@ -17,6 +18,7 @@ from contextlib import asynccontextmanager
 from datetime import datetime
 from pathlib import Path
 from typing import Any
+from urllib.parse import quote, urljoin
 
 import httpx
 from fastapi import BackgroundTasks, FastAPI, File, Form, HTTPException, Query, Request, UploadFile
@@ -44,6 +46,7 @@ from app.analytics_db import (
 from app.config import (
     ALLOWED_CONVERT_EXTENSIONS,
     DOWNLOADS_DIR,
+    DOWNLOAD_TTL_SECONDS,
     MAX_CONCURRENT_JOBS,
     MAX_CONVERT_UPLOAD_BYTES,
     MAX_THUMBNAIL_BYTES,
@@ -125,6 +128,8 @@ templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
 async def add_seo_and_security_headers(request: Request, call_next):
     response = await call_next(request)
     path = request.url.path
+    if path.startswith(("/api/tasks", "/api/download", "/api/subtitles", "/api/convert")):
+        response.headers["Cache-Control"] = "private, no-store"
     if path.startswith("/api/") or path == "/panel" or path.startswith("/panel/") or path.startswith("/go/"):
         response.headers.setdefault("X-Robots-Tag", "noindex, nofollow")
     elif path.startswith("/static/"):
@@ -279,11 +284,17 @@ def _render_seo_page(request: Request, page: dict[str, Any]) -> HTMLResponse:
     record_page_view(request, page["path"])
     origin = resolve_site_origin(request)
     ctx = render_page_context(page, origin)
-    return templates.TemplateResponse(
+    response = templates.TemplateResponse(
         request=request,
         name="landing.html",
         context=ctx,
     )
+    # Both initial API calls must see the same session, even on the first visit.
+    sid, created = _get_or_create_sid(request)
+    if created:
+        _attach_sid_cookie(response, request, sid)
+    response.headers["Cache-Control"] = "private, no-store"
+    return response
 
 
 @app.get("/", include_in_schema=False)
@@ -466,7 +477,7 @@ async def api_analyze(request: Request, payload: AnalyzeRequest) -> dict[str, An
     await enforce_tool_access_policy(request)
     _check_rate_limit(request, "analyze", limit=40)
     try:
-        validate_external_url(payload.url)
+        await asyncio.to_thread(validate_external_url, payload.url)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
@@ -484,47 +495,38 @@ async def api_analyze(request: Request, payload: AnalyzeRequest) -> dict[str, An
 @app.get("/api/thumbnail")
 async def api_thumbnail(request: Request, url: str = Query(..., min_length=8, max_length=2048)) -> Response:
     _check_rate_limit(request, "thumbnail", limit=60)
-    try:
-        current_url = validate_external_url(url)
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
-
-    from urllib.parse import urljoin
-
     headers = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"}
-    resp: httpx.Response | None = None
     async with httpx.AsyncClient(follow_redirects=False, timeout=10.0) as client:
         for _ in range(4):
             try:
-                resp = await client.get(current_url, headers=headers)
+                current_url = await asyncio.to_thread(validate_external_url, url)
+            except ValueError as exc:
+                raise HTTPException(status_code=400, detail=str(exc)) from exc
+            try:
+                async with client.stream("GET", current_url, headers=headers) as resp:
+                    if resp.status_code in {301, 302, 303, 307, 308} and resp.headers.get("location"):
+                        url = urljoin(str(resp.url), resp.headers["location"])
+                        continue
+                    if resp.status_code != 200:
+                        raise HTTPException(status_code=502, detail="Miniatura no disponible.")
+                    content_type = resp.headers.get("content-type", "").split(";")[0].strip().lower()
+                    if not content_type.startswith("image/"):
+                        raise HTTPException(status_code=400, detail="El recurso no es una imagen válida.")
+
+                    body = bytearray()
+                    async for chunk in resp.aiter_bytes(chunk_size=65536):
+                        if len(body) + len(chunk) > MAX_THUMBNAIL_BYTES:
+                            raise HTTPException(status_code=413, detail="La miniatura supera el tamaño permitido.")
+                        body.extend(chunk)
+                    if not body:
+                        raise HTTPException(status_code=502, detail="Miniatura no disponible.")
+                    return Response(
+                        content=bytes(body), media_type=content_type,
+                        headers={"Cache-Control": "public, max-age=3600"},
+                    )
             except httpx.HTTPError as exc:
                 raise HTTPException(status_code=502, detail="No se pudo cargar la miniatura.") from exc
-            if resp.status_code in {301, 302, 303, 307, 308} and resp.headers.get("location"):
-                next_url = urljoin(str(resp.url), resp.headers["location"])
-                try:
-                    current_url = validate_external_url(next_url)
-                except ValueError as exc:
-                    raise HTTPException(status_code=400, detail=str(exc)) from exc
-                continue
-            break
-        else:
-            raise HTTPException(status_code=502, detail="Demasiadas redirecciones al cargar la miniatura.")
-
-    if resp is None or resp.status_code >= 400:
-        raise HTTPException(status_code=502, detail="Miniatura no disponible.")
-
-    content_type = (resp.headers.get("content-type") or "").split(";")[0].strip().lower()
-    if not content_type.startswith("image/"):
-        raise HTTPException(status_code=400, detail="El recurso no es una imagen válida.")
-
-    if len(resp.content) > MAX_THUMBNAIL_BYTES:
-        raise HTTPException(status_code=413, detail="La miniatura supera el tamaño permitido.")
-
-    return Response(
-        content=resp.content,
-        media_type=content_type,
-        headers={"Cache-Control": "public, max-age=3600"},
-    )
+    raise HTTPException(status_code=502, detail="Demasiadas redirecciones al cargar la miniatura.")
 
 
 @app.post("/api/download", status_code=202)
@@ -539,10 +541,11 @@ async def api_download(
     sid, created_sid = _get_or_create_sid(request)
     session_dir = _session_downloads_dir(sid)
     try:
-        safe_url = validate_external_url(payload.url)
+        safe_url = await asyncio.to_thread(validate_external_url, payload.url)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
+    _check_concurrency_limit()
     preset_label = _preset_label(payload.preset_id, payload.format_id)
     record_tool_event("download", "/", "", preset_label)
     record = task_manager.create_task(
@@ -578,7 +581,7 @@ async def api_subtitles(request: Request, payload: SubtitleRequest) -> JSONRespo
     sid, created_sid = _get_or_create_sid(request)
     session_dir = _session_downloads_dir(sid)
     try:
-        safe_url = validate_external_url(payload.url)
+        safe_url = await asyncio.to_thread(validate_external_url, payload.url)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
@@ -624,6 +627,10 @@ async def api_convert(
     fmt = target_format.lower().strip()
     if fmt not in ALLOWED_TARGET_FORMATS:
         raise HTTPException(status_code=400, detail="Formato de salida no soportado.")
+    if start_time is not None and (not math.isfinite(start_time) or start_time < 0):
+        raise HTTPException(status_code=400, detail="El inicio debe ser cero o un número positivo.")
+    if duration is not None and (not math.isfinite(duration) or duration <= 0):
+        raise HTTPException(status_code=400, detail="La duración debe ser positiva.")
 
     qual = quality.lower().strip()
     if qual not in ALLOWED_QUALITIES:
@@ -668,6 +675,13 @@ async def api_convert(
     if total_written == 0:
         shutil.rmtree(work_dir, ignore_errors=True)
         raise HTTPException(status_code=400, detail="El archivo subido está vacío.")
+
+    # Another request may have taken the last slot during the upload.
+    try:
+        _check_concurrency_limit()
+    except HTTPException:
+        shutil.rmtree(work_dir, ignore_errors=True)
+        raise
 
     safe_title = sanitize_filename(Path(original_name).stem)
     record_tool_event("convert", "/", "", fmt.upper())
@@ -754,26 +768,36 @@ async def api_list_downloads(request: Request) -> JSONResponse:
     sid, created_sid = _get_or_create_sid(request)
     session_dir = _session_downloads_dir(sid)
     items: list[dict[str, Any]] = []
-    if session_dir.exists():
-        files = [p for p in session_dir.iterdir() if p.is_file()]
-        files.sort(key=lambda p: p.stat().st_mtime, reverse=True)
-        for p in files:
+    now = time.time()
+    try:
+        files = list(session_dir.iterdir())
+    except FileNotFoundError:
+        files = []
+    for p in files:
+        try:
+            if not p.is_file():
+                continue
             stat = p.stat()
-            ext = p.suffix.lower()
-            from urllib.parse import quote
-
-            encoded_name = quote(p.name, safe="")
-            items.append(
-                {
-                    "filename": p.name,
-                    "size": stat.st_size,
-                    "ext": ext.lstrip("."),
-                    "kind": _classify_media_kind(ext),
-                    "modified_at": datetime.fromtimestamp(stat.st_mtime).isoformat(timespec="seconds"),
-                    "download_url": f"/api/downloads/{encoded_name}",
-                    "preview_url": f"/api/downloads/{encoded_name}?inline=1",
-                }
-            )
+        except FileNotFoundError:
+            continue  # Cleanup can run concurrently.
+        remaining = stat.st_mtime + DOWNLOAD_TTL_SECONDS - now
+        if remaining <= 0:
+            continue
+        ext = p.suffix.lower()
+        encoded_name = quote(p.name, safe="")
+        items.append(
+            {
+                "filename": p.name,
+                "size": stat.st_size,
+                "ext": ext.lstrip("."),
+                "kind": _classify_media_kind(ext),
+                "modified_at": datetime.fromtimestamp(stat.st_mtime).isoformat(timespec="seconds"),
+                "expires_in": math.ceil(remaining),
+                "download_url": f"/api/downloads/{encoded_name}",
+                "preview_url": f"/api/downloads/{encoded_name}?inline=1",
+            }
+        )
+    items.sort(key=lambda item: item["modified_at"], reverse=True)
     resp = JSONResponse(content={"files": items})
     if created_sid:
         _attach_sid_cookie(resp, request, sid)
@@ -786,6 +810,8 @@ async def api_get_download(request: Request, filename: str, inline: int = Query(
     session_dir = _session_downloads_dir(sid)
     try:
         target = resolve_safe_download_path(filename, session_dir)
+        if target.stat().st_mtime + DOWNLOAD_TTL_SECONDS <= time.time():
+            raise HTTPException(status_code=404, detail="El archivo ha caducado.")
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except FileNotFoundError as exc:

@@ -1,8 +1,12 @@
-FROM python:3.12-slim
+FROM node:24-trixie-slim AS node_runtime
+FROM python:3.12-slim-trixie
 
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends ffmpeg nodejs curl ca-certificates \
+    && apt-get install -y --no-install-recommends ffmpeg libstdc++6 curl ca-certificates \
     && rm -rf /var/lib/apt/lists/*
+
+COPY --from=node_runtime /usr/local/bin/node /usr/local/bin/node
+RUN node -e "if (process.versions.node.split('.')[0] !== '24') process.exit(1)"
 
 WORKDIR /app
 

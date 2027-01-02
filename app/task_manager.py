@@ -9,7 +9,11 @@ import threading
 import time
 import uuid
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any, AsyncIterator
+from urllib.parse import quote
+
+from app.security import publish_file
 
 TERMINAL_STATUSES = {"completed", "error", "cancelled"}
 
@@ -66,7 +70,7 @@ class TaskManager:
     """Manages active and recent download/convert tasks and SSE subscribers."""
 
     def __init__(self, max_history: int = 50) -> None:
-        self._lock = threading.Lock()
+        self._lock = threading.RLock()
         self._tasks: dict[str, TaskRecord] = {}
         self._subscribers: dict[str, list[asyncio.Queue[dict[str, Any]]]] = {}
         self._loop: asyncio.AbstractEventLoop | None = None
@@ -119,6 +123,8 @@ class TaskManager:
             record = self._tasks.get(task_id)
             if record is None:
                 return None
+            if record.status in TERMINAL_STATUSES:
+                return record.to_dict()
             for key, value in fields.items():
                 if hasattr(record, key):
                     setattr(record, key, value)
@@ -129,12 +135,31 @@ class TaskManager:
         self._notify_queues(queues, snapshot)
         return snapshot
 
+    def complete_file(self, task_id: str, source: Path, directory: Path, stem: str, stage: str) -> None:
+        """Make publication and completion indivisible with respect to cancel_task."""
+        with self._lock:
+            record = self._tasks.get(task_id)
+            if record is None or record.status in TERMINAL_STATUSES:
+                return
+            dest, size = publish_file(source, directory, stem)
+            self.update_task(
+                task_id, status="completed", stage=stage, percent=100.0, speed=None, eta=None,
+                downloaded_bytes=size, total_bytes=size, filename=dest.name,
+                download_url=f"/api/downloads/{quote(dest.name, safe='')}",
+            )
+
     def set_process(self, task_id: str, process: subprocess.Popen[str] | None) -> None:
         """Attach or clear an active subprocess handle (for FFmpeg cancellation)."""
         with self._lock:
             record = self._tasks.get(task_id)
-            if record is not None:
+            if record is not None and (process is None or not record.cancel_event.is_set()):
                 record.process = process
+                return
+        if process is not None and process.poll() is None:
+            try:
+                process.terminate()
+            except OSError:
+                pass
 
     def is_cancelled(self, task_id: str) -> bool:
         """Check whether cancellation was requested for `task_id`."""
@@ -157,6 +182,7 @@ class TaskManager:
             proc = record.process
             record.status = "cancelled"
             record.stage = "Cancelado por el usuario"
+            record.speed = record.eta = None
             record.updated_at = time.time()
             snapshot = record.to_dict()
             queues = list(self._subscribers.get(task_id, []))
@@ -211,11 +237,13 @@ class TaskManager:
         queue: asyncio.Queue[dict[str, Any]] = asyncio.Queue()
         with self._lock:
             record = self._tasks.get(task_id)
-            if record is None:
-                yield f"data: {json.dumps({'error': 'Tarea no encontrada'})}\n\n"
-                return
-            initial = record.to_dict()
-            self._subscribers.setdefault(task_id, []).append(queue)
+            initial = record.to_dict() if record is not None else None
+            if initial is not None:
+                self._subscribers.setdefault(task_id, []).append(queue)
+
+        if initial is None:
+            yield f"data: {json.dumps({'task_id': task_id, 'status': 'error', 'error': 'Tarea no encontrada'})}\n\n"
+            return
 
         try:
             yield f"data: {json.dumps(initial, ensure_ascii=False)}\n\n"

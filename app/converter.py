@@ -5,10 +5,9 @@ from __future__ import annotations
 import shutil
 import subprocess
 from pathlib import Path
-from urllib.parse import quote
 
 from app.config import DOWNLOADS_DIR, get_ffmpeg_path, get_ffprobe_path
-from app.security import sanitize_filename, unique_destination_path
+from app.security import sanitize_filename
 from app.task_manager import TaskManager
 
 ALLOWED_TARGET_FORMATS = {"mp4", "mp3", "gif", "webm", "wav", "m4a"}
@@ -128,11 +127,12 @@ def run_convert_task(
     """Execute background media conversion and stream percentage updates."""
     work_dir = input_path.parent
     target_dir = output_dir or DOWNLOADS_DIR
-    target_dir.mkdir(parents=True, exist_ok=True)
     fmt = target_format.lower().strip()
     qual = quality.lower().strip() if quality.lower().strip() in ALLOWED_QUALITIES else "medium"
 
     try:
+        if manager.is_cancelled(task_id):
+            return
         if fmt not in ALLOWED_TARGET_FORMATS:
             raise ValueError(f"Formato destino no soportado: {fmt}")
 
@@ -148,9 +148,10 @@ def run_convert_task(
         )
 
         probed = probe_duration(input_path)
-        total_seconds = duration if (duration and duration > 0) else probed
-        if probed and start_time and start_time > 0 and not duration:
-            total_seconds = max(0.1, probed - start_time)
+        if probed and start_time and start_time >= probed:
+            raise ValueError("El inicio del recorte supera la duración del archivo.")
+        remaining = probed - (start_time or 0) if probed else None
+        total_seconds = min(remaining, duration) if remaining and duration else remaining or duration
 
         safe_stem = sanitize_filename(Path(original_name).stem or "convertido")
         tmp_out = work_dir / f"output.{fmt}"
@@ -167,17 +168,19 @@ def run_convert_task(
             duration=duration,
         )
 
+        if manager.is_cancelled(task_id):
+            return
         proc = subprocess.Popen(
             cmd,
             stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
+            # Progress is read synchronously. An unread stderr pipe can block FFmpeg.
+            stderr=subprocess.DEVNULL,
             text=True,
             encoding="utf-8",
             errors="replace",
         )
         manager.set_process(task_id, proc)
 
-        stderr_output = ""
         try:
             if proc.stdout is not None:
                 for line in proc.stdout:
@@ -198,13 +201,10 @@ def run_convert_task(
                         except ValueError:
                             pass
 
-            stderr_output = proc.stderr.read() if proc.stderr else ""
             return_code = proc.wait()
         finally:
             if proc.stdout:
                 proc.stdout.close()
-            if proc.stderr:
-                proc.stderr.close()
             manager.set_process(task_id, None)
 
         if manager.is_cancelled(task_id):
@@ -218,20 +218,7 @@ def run_convert_task(
         if return_code != 0 or not tmp_out.is_file():
             raise RuntimeError("No se pudo completar la conversión de este archivo. Verifica que no esté dañado.")
 
-        dest = unique_destination_path(target_dir, safe_stem, f".{fmt}")
-        shutil.move(str(tmp_out), str(dest))
-        final_size = dest.stat().st_size if dest.exists() else None
-
-        manager.update_task(
-            task_id,
-            status="completed",
-            stage="Conversión completada",
-            percent=100.0,
-            downloaded_bytes=final_size,
-            total_bytes=final_size,
-            filename=dest.name,
-            download_url=f"/api/downloads/{quote(dest.name, safe='')}",
-        )
+        manager.complete_file(task_id, tmp_out, target_dir, safe_stem, "Conversión completada")
     except Exception as exc:
         if manager.is_cancelled(task_id):
             manager.update_task(task_id, status="cancelled", stage="Conversión cancelada")
